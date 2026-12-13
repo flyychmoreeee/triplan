@@ -1,0 +1,193 @@
+// use prisma-8
+
+model Trip {
+  id        Int                @id @default(autoincrement())
+  name      String
+  villaName String
+  address   String             @default("")
+  startDate Date
+  endDate   Date
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@map("trips")
+}
+
+model Member {
+  id             Int                @id @default(autoincrement())
+  name           String
+  atMeetingPoint Boolean            @default(false)
+  expenses       Expense[]
+  consumables    Consumable[]
+  rundownItems   RundownItem[]
+  createdAt      DateTime           @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+
+  @@map("members")
+}
+
+model Unit {
+  id        Int                @id @default(autoincrement())
+  name      String             @unique
+  items     Item[]
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@map("units")
+}
+
+model Item {
+  id        Int                @id @default(autoincrement())
+  name      String
+  unitId    Int
+  unit      Unit               @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  gameItems GameItem[]
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@index([unitId])
+  @@map("items")
+}
+
+model FundCategory {
+  id        Int                @id @default(autoincrement())
+  name      String             @unique
+  funds     Fund[]
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@map("fund_categories")
+}
+
+model Fund {
+  id          Int                @id @default(autoincrement())
+  categoryId  Int
+  category    FundCategory       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  description String
+  amount      Int
+  receivedAt  Date
+  note        String?
+  createdAt   DateTime           @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+
+  @@index([categoryId])
+  @@map("funds")
+}
+
+model ExpenseCategory {
+  id        Int                @id @default(autoincrement())
+  name      String             @unique
+  expenses  Expense[]
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id          Int                @id @default(autoincrement())
+  categoryId  Int
+  category    ExpenseCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  description String
+  amount      Int
+  paidAt      Date
+  paid        Boolean            @default(false)
+  picId       Int?
+  pic         Member?            @relation(fields: [picId], references: [id], onDelete: SetNull)
+  note        String?
+  createdAt   DateTime           @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+
+  @@index([categoryId])
+  @@index([picId])
+  @@map("expenses")
+}
+
+model Consumable {
+  id         Int                @id @default(autoincrement())
+  name       String
+  type       String
+  quantity   Float
+  unit       String
+  unitPrice  Int
+  totalPrice Int
+  store      String?
+  picId      Int?
+  pic        Member?            @relation(fields: [picId], references: [id], onDelete: SetNull)
+  purchased  Boolean            @default(false)
+  note       String?
+  createdAt  DateTime           @default(now()) @onCreate(now())
+  updatedAt  temporal.UpdatedAt
+
+  @@index([picId])
+  @@map("consumables")
+}
+
+model Equipment {
+  id        Int                @id @default(autoincrement())
+  name      String
+  prepared  Boolean            @default(false)
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@map("equipments")
+}
+
+model Game {
+  id              Int                @id @default(autoincrement())
+  name            String
+  description     String
+  durationMinutes Int
+  links           GameLink[]
+  items           GameItem[]
+  rundownItems    RundownItem[]
+  createdAt       DateTime           @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+
+  @@map("games")
+}
+
+model GameLink {
+  id       Int    @id @default(autoincrement())
+  gameId   Int
+  game     Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  url      String
+  platform String
+
+  @@index([gameId])
+  @@map("game_links")
+}
+
+model GameItem {
+  gameId   Int
+  itemId   Int
+  game     Game    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  item     Item    @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  quantity Int     @default(1)
+  prepared Boolean @default(false)
+
+  @@id([gameId, itemId])
+  @@index([itemId])
+  @@map("game_items")
+}
+
+model RundownItem {
+  id        Int                @id @default(autoincrement())
+  date      Date
+  startTime String
+  endTime   String
+  activity  String
+  location  String?
+  picId     Int?
+  pic       Member?            @relation(fields: [picId], references: [id], onDelete: SetNull)
+  gameId    Int?
+  game      Game?              @relation(fields: [gameId], references: [id], onDelete: SetNull)
+  note      String?
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@index([date])
+  @@index([picId])
+  @@index([gameId])
+  @@map("rundown_items")
+}
