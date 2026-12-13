@@ -18,6 +18,8 @@
     "@prisma/orm-toolchain": "^8.0.0-rc.28",
     "@types/pg": "^8.23.1",
     "dotenv": "^18.0.10",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.91.0",
     "next": "16.5.1",
     "pg": "^8.23.1",
