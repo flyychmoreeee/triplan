@@ -9,6 +9,11 @@ function createDbClient() {
   return postgres({
     contract,
     url: process.env["DATABASE_URL"]!,
+    poolOptions: {
+      max: 1,
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 15_000,
+    },
   });
 }
 
@@ -19,7 +24,4 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 export const db: DbClient = globalForPrisma.__triplanDb ?? createDbClient();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.__triplanDb = db;
-}
+globalForPrisma.__triplanDb = db;
