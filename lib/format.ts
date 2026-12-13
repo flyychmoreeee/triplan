@@ -4,6 +4,23 @@ export function formatRupiah(amount: number): string {
   return `${prefix}${absFormatted}`;
 }
 
+export function formatRupiahInput(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return "";
+  return new Intl.NumberFormat("id-ID").format(Number(digits));
+}
+
+export function parseRupiahInput(value: string): number {
+  const digits = value.replace(/\D/g, "");
+  return digits ? Number(digits) : 0;
+}
+
+export function formatIsoDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return isoDate;
+  return formatShortDate(new Date(year, month - 1, day));
+}
+
 export function formatShortDate(date: Date): string {
   return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
