@@ -1,0 +1,378 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Modal } from "@/components/ui";
+import { formatRupiahInput, parseRupiahInput } from "@/lib/format";
+import {
+  CONSUMABLE_TYPES,
+  type ConsumableEntry,
+  type ConsumableType,
+} from "@/lib/consumable-mock";
+import type { MemberItem, UnitItem } from "@/lib/master-data-mock";
+
+export interface ConsumableFormValues {
+  name: string;
+  type: ConsumableType;
+  quantity: number;
+  unit: string;
+  unitPrice?: number;
+  totalPrice: number;
+  store?: string;
+  picId?: string;
+  purchased: boolean;
+  note?: string;
+}
+
+interface ConsumableFormModalProps {
+  open: boolean;
+  onClose: () => void;
+  units: UnitItem[];
+  members: MemberItem[];
+  editingItem: ConsumableEntry | null;
+  onSubmit: (values: ConsumableFormValues) => void;
+}
+
+const INPUT_CLASS =
+  "w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50/70 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 dark:focus:ring-zinc-100/15 focus:border-zinc-400 dark:focus:border-zinc-600 transition-colors";
+
+export function ConsumableFormModal({
+  open,
+  onClose,
+  units,
+  members,
+  editingItem,
+  onSubmit,
+}: ConsumableFormModalProps) {
+  const defaultUnit = units[0]?.name ?? "pcs";
+
+  const [name, setName] = useState("");
+  const [type, setType] = useState<ConsumableType>("Makanan");
+  const [quantityInput, setQuantityInput] = useState("1");
+  const [unit, setUnit] = useState(defaultUnit);
+  const [unitPriceInput, setUnitPriceInput] = useState("");
+  const [totalPriceInput, setTotalPriceInput] = useState("");
+  const [store, setStore] = useState("");
+  const [picId, setPicId] = useState("");
+  const [purchased, setPurchased] = useState(false);
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+
+    if (editingItem) {
+      setName(editingItem.name);
+      setType(editingItem.type);
+      setQuantityInput(String(editingItem.quantity));
+      setUnit(editingItem.unit);
+      setUnitPriceInput(
+        editingItem.unitPrice
+          ? formatRupiahInput(String(editingItem.unitPrice))
+          : ""
+      );
+      setTotalPriceInput(formatRupiahInput(String(editingItem.totalPrice)));
+      setStore(editingItem.store ?? "");
+      setPicId(editingItem.picId ?? "");
+      setPurchased(editingItem.purchased);
+      setNote(editingItem.note ?? "");
+    } else {
+      setName("");
+      setType("Makanan");
+      setQuantityInput("1");
+      setUnit(defaultUnit);
+      setUnitPriceInput("");
+      setTotalPriceInput("");
+      setStore("");
+      setPicId("");
+      setPurchased(false);
+      setNote("");
+    }
+  }, [open, editingItem, defaultUnit]);
+
+  const recalcTotal = (nextQtyStr: string, nextUnitPriceStr: string) => {
+    const qty = Number(nextQtyStr.replace(",", "."));
+    const unitPrice = parseRupiahInput(nextUnitPriceStr);
+    if (qty > 0 && unitPrice > 0) {
+      const calculated = Math.round(qty * unitPrice);
+      setTotalPriceInput(formatRupiahInput(String(calculated)));
+    }
+  };
+
+  const handleQuantityChange = (value: string) => {
+    setQuantityInput(value);
+    recalcTotal(value, unitPriceInput);
+  };
+
+  const handleUnitPriceChange = (value: string) => {
+    const formatted = formatRupiahInput(value);
+    setUnitPriceInput(formatted);
+    recalcTotal(quantityInput, formatted);
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const quantity = Number(quantityInput.replace(",", "."));
+    const unitPrice = parseRupiahInput(unitPriceInput);
+    const totalPrice = parseRupiahInput(totalPriceInput);
+
+    if (!name.trim() || Number.isNaN(quantity) || quantity <= 0 || totalPrice < 0) {
+      return;
+    }
+
+    onSubmit({
+      name: name.trim(),
+      type,
+      quantity,
+      unit: unit || defaultUnit,
+      unitPrice: unitPrice > 0 ? unitPrice : undefined,
+      totalPrice,
+      store: store.trim() || undefined,
+      picId: picId || undefined,
+      purchased,
+      note: note.trim() || undefined,
+    });
+    onClose();
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={editingItem ? "Ubah Konsumsi" : "Tambah Konsumsi"}
+      description="Catat makanan, minuman, snack, atau bumbu untuk di villa."
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[42px] px-4 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            form="consumable-form"
+            className="min-h-[42px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+          >
+            {editingItem ? "Simpan Perubahan" : "Simpan Item"}
+          </button>
+        </div>
+      }
+    >
+      <form id="consumable-form" onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="cons-name"
+            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+          >
+            Nama Item *
+          </label>
+          <input
+            id="cons-name"
+            type="text"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Contoh: Ayam potong marinasi"
+            className={INPUT_CLASS}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cons-type"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Jenis *
+            </label>
+            <select
+              id="cons-type"
+              value={type}
+              onChange={(e) => setType(e.target.value as ConsumableType)}
+              className={INPUT_CLASS}
+            >
+              {CONSUMABLE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cons-status"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Status Belanja *
+            </label>
+            <select
+              id="cons-status"
+              value={purchased ? "purchased" : "unpurchased"}
+              onChange={(e) => setPurchased(e.target.value === "purchased")}
+              className={INPUT_CLASS}
+            >
+              <option value="unpurchased">Belum dibeli</option>
+              <option value="purchased">Sudah dibeli</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3.5">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cons-qty"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Jumlah / Berat *
+            </label>
+            <input
+              id="cons-qty"
+              type="number"
+              step="any"
+              min="0.01"
+              required
+              value={quantityInput}
+              onChange={(e) => handleQuantityChange(e.target.value)}
+              placeholder="3"
+              className={`${INPUT_CLASS} tabular-nums`}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cons-unit"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Satuan *
+            </label>
+            <select
+              id="cons-unit"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              className={INPUT_CLASS}
+            >
+              {units.map((u) => (
+                <option key={u.id} value={u.name}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cons-unit-price"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Harga Satuan (opsional)
+            </label>
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
+                Rp
+              </span>
+              <input
+                id="cons-unit-price"
+                type="text"
+                inputMode="numeric"
+                value={unitPriceInput}
+                onChange={(e) => handleUnitPriceChange(e.target.value)}
+                placeholder="35.000"
+                className={`${INPUT_CLASS} pl-10 tabular-nums`}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cons-total-price"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Total Harga *
+            </label>
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
+                Rp
+              </span>
+              <input
+                id="cons-total-price"
+                type="text"
+                inputMode="numeric"
+                required
+                value={totalPriceInput}
+                onChange={(e) =>
+                  setTotalPriceInput(formatRupiahInput(e.target.value))
+                }
+                placeholder="105.000"
+                className={`${INPUT_CLASS} pl-10 tabular-nums`}
+              />
+            </div>
+            <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
+              Otomatis dari jumlah × harga satuan, bisa diubah manual.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cons-store"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Tempat Beli (opsional)
+            </label>
+            <input
+              id="cons-store"
+              type="text"
+              value={store}
+              onChange={(e) => setStore(e.target.value)}
+              placeholder="Contoh: Pasar / Indomaret"
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cons-pic"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Penanggung Jawab (opsional)
+            </label>
+            <select
+              id="cons-pic"
+              value={picId}
+              onChange={(e) => setPicId(e.target.value)}
+              className={INPUT_CLASS}
+            >
+              <option value="">— Pilih anggota —</option>
+              {members.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="cons-note"
+            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+          >
+            Catatan (opsional)
+          </label>
+          <textarea
+            id="cons-note"
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Contoh: Untuk BBQ malam pertama"
+            className={`${INPUT_CLASS} min-h-[76px] resize-none`}
+          />
+        </div>
+      </form>
+    </Modal>
+  );
+}
