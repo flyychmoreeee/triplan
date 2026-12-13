@@ -1,33 +1,53 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createConsumableAction,
   createEquipmentAction,
   deleteConsumableAction,
   deleteEquipmentAction,
+  getConsumableBundleAction,
   setConsumablePurchasedAction,
   setEquipmentPreparedAction,
   updateConsumableAction,
   updateEquipmentAction,
 } from "@/actions/consumable.actions";
-import type {
-  ConsumableBundle,
-  ConsumableEntry,
-  ConsumableInput,
-  EquipmentEntry,
-} from "@/types/consumable";
+import { queryKeys } from "@/lib/query-keys";
+import type { ConsumableBundle, ConsumableInput } from "@/types/consumable";
 
-export function useConsumable(initialData: ConsumableBundle) {
-  const [items, setItems] = useState<ConsumableEntry[]>(initialData.items);
-  const [equipments, setEquipments] = useState<EquipmentEntry[]>(
-    initialData.equipments
-  );
+export function useConsumable() {
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busyCount, setBusyCount] = useState(0);
 
+  const query = useQuery({
+    queryKey: queryKeys.consumable,
+    queryFn: () => getConsumableBundleAction(),
+  });
+
   const isPending = busyCount > 0;
   const clearError = useCallback(() => setError(null), []);
+
+  const updateCache = useCallback(
+    (updater: (prev: ConsumableBundle) => ConsumableBundle) => {
+      queryClient.setQueryData<ConsumableBundle>(queryKeys.consumable, (prev) =>
+        prev ? updater(prev) : prev
+      );
+    },
+    [queryClient]
+  );
+
+  const markFinanceAndDashboardStale = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.finance,
+      refetchType: "none",
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.dashboard,
+      refetchType: "none",
+    });
+  }, [queryClient]);
 
   const runMutation = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
     setError(null);
@@ -48,10 +68,11 @@ export function useConsumable(initialData: ConsumableBundle) {
           setError(res.error);
           return false;
         }
-        setItems((prev) => [res.data, ...prev]);
+        updateCache((prev) => ({ ...prev, items: [res.data, ...prev.items] }));
+        markFinanceAndDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markFinanceAndDashboardStale]
   );
 
   const updateConsumable = useCallback(
@@ -62,40 +83,49 @@ export function useConsumable(initialData: ConsumableBundle) {
           setError(res.error);
           return false;
         }
-        setItems((prev) => prev.map((i) => (i.id === id ? res.data : i)));
+        updateCache((prev) => ({
+          ...prev,
+          items: prev.items.map((i) => (i.id === id ? res.data : i)),
+        }));
+        markFinanceAndDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markFinanceAndDashboardStale]
   );
 
   const toggleConsumablePurchased = useCallback(
     async (id: number): Promise<boolean> => {
-      const target = items.find((i) => i.id === id);
+      const target = query.data?.items.find((i) => i.id === id);
       if (!target) return false;
 
       const nextPurchased = !target.purchased;
 
-      // Optimistic toggle
-      setItems((prev) =>
-        prev.map((i) =>
+      updateCache((prev) => ({
+        ...prev,
+        items: prev.items.map((i) =>
           i.id === id ? { ...i, purchased: nextPurchased } : i
-        )
-      );
+        ),
+      }));
 
       const res = await setConsumablePurchasedAction(id, nextPurchased);
       if (!res.ok) {
-        setItems((prev) =>
-          prev.map((i) =>
+        updateCache((prev) => ({
+          ...prev,
+          items: prev.items.map((i) =>
             i.id === id ? { ...i, purchased: !nextPurchased } : i
-          )
-        );
+          ),
+        }));
         setError(res.error);
         return false;
       }
 
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.dashboard,
+        refetchType: "none",
+      });
       return true;
     },
-    [items]
+    [query.data?.items, updateCache, queryClient]
   );
 
   const deleteConsumable = useCallback(
@@ -106,10 +136,14 @@ export function useConsumable(initialData: ConsumableBundle) {
           setError(res.error);
           return false;
         }
-        setItems((prev) => prev.filter((i) => i.id !== id));
+        updateCache((prev) => ({
+          ...prev,
+          items: prev.items.filter((i) => i.id !== id),
+        }));
+        markFinanceAndDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markFinanceAndDashboardStale]
   );
 
   // ---- Equipments ----
@@ -121,10 +155,13 @@ export function useConsumable(initialData: ConsumableBundle) {
           setError(res.error);
           return false;
         }
-        setEquipments((prev) => [res.data, ...prev]);
+        updateCache((prev) => ({
+          ...prev,
+          equipments: [res.data, ...prev.equipments],
+        }));
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache]
   );
 
   const updateEquipment = useCallback(
@@ -135,42 +172,46 @@ export function useConsumable(initialData: ConsumableBundle) {
           setError(res.error);
           return false;
         }
-        setEquipments((prev) =>
-          prev.map((eq) => (eq.id === id ? res.data : eq))
-        );
+        updateCache((prev) => ({
+          ...prev,
+          equipments: prev.equipments.map((eq) =>
+            eq.id === id ? res.data : eq
+          ),
+        }));
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache]
   );
 
   const toggleEquipmentPrepared = useCallback(
     async (id: number): Promise<boolean> => {
-      const target = equipments.find((eq) => eq.id === id);
+      const target = query.data?.equipments.find((eq) => eq.id === id);
       if (!target) return false;
 
       const nextPrepared = !target.prepared;
 
-      // Optimistic toggle
-      setEquipments((prev) =>
-        prev.map((eq) =>
+      updateCache((prev) => ({
+        ...prev,
+        equipments: prev.equipments.map((eq) =>
           eq.id === id ? { ...eq, prepared: nextPrepared } : eq
-        )
-      );
+        ),
+      }));
 
       const res = await setEquipmentPreparedAction(id, nextPrepared);
       if (!res.ok) {
-        setEquipments((prev) =>
-          prev.map((eq) =>
+        updateCache((prev) => ({
+          ...prev,
+          equipments: prev.equipments.map((eq) =>
             eq.id === id ? { ...eq, prepared: !nextPrepared } : eq
-          )
-        );
+          ),
+        }));
         setError(res.error);
         return false;
       }
 
       return true;
     },
-    [equipments]
+    [query.data?.equipments, updateCache]
   );
 
   const deleteEquipment = useCallback(
@@ -181,17 +222,20 @@ export function useConsumable(initialData: ConsumableBundle) {
           setError(res.error);
           return false;
         }
-        setEquipments((prev) => prev.filter((eq) => eq.id !== id));
+        updateCache((prev) => ({
+          ...prev,
+          equipments: prev.equipments.filter((eq) => eq.id !== id),
+        }));
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache]
   );
 
   return {
-    items,
-    equipments,
-    units: initialData.units,
-    members: initialData.members,
+    data: query.data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
     isPending,
     error,
     clearError,

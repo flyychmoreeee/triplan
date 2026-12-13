@@ -1,24 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, AlertTriangle, Download, Plus, X } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Download,
+  Plus,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { useRundown } from "@/hooks";
 import { downloadRundownPdf } from "@/lib/rundown-pdf";
 import {
   findConflictingRundownIds,
   groupRundownByDay,
 } from "@/lib/rundown-utils";
-import type {
-  RundownBundle,
-  RundownEntry,
-  RundownInput,
-} from "@/types/rundown";
+import type { RundownEntry, RundownInput } from "@/types/rundown";
 import { RundownDaySection } from "./rundown-day-section";
 import { RundownFormModal } from "./rundown-form-modal";
-
-interface RundownWorkspaceProps {
-  initialData: RundownBundle;
-}
 
 function getTodayIso(): string {
   const now = new Date();
@@ -28,24 +27,67 @@ function getTodayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
+function RundownSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="space-y-2">
+        <div className="h-7 w-48 rounded-lg bg-zinc-200/80 dark:bg-zinc-800" />
+        <div className="h-4 w-72 max-w-full rounded-lg bg-zinc-100 dark:bg-zinc-800/60" />
+      </div>
+      <div className="flex gap-2">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-9 w-24 rounded-xl bg-zinc-100 dark:bg-zinc-800/70"
+          />
+        ))}
+      </div>
+      <div className="h-64 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+    </div>
+  );
+}
+
+export function RundownWorkspace() {
   const {
-    trip,
-    items,
-    members,
-    games,
+    data,
+    isLoading,
+    isError,
+    refetch,
     error,
     clearError,
     addItem,
     updateItem,
     deleteItem,
-  } = useRundown(initialData);
+  } = useRundown();
 
   const [selectedDate, setSelectedDate] = useState<string>("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RundownEntry | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
+  if (isLoading) {
+    return <RundownSkeleton />;
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 text-center space-y-3">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          Gagal memuat data rundown dari database.
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium cursor-pointer"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Coba Lagi</span>
+        </button>
+      </div>
+    );
+  }
+
+  const { trip, items, members, games } = data;
   const dayGroups = groupRundownByDay(items);
   const conflictIds = findConflictingRundownIds(items);
 
@@ -55,9 +97,7 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
       : dayGroups.filter((group) => group.date === selectedDate);
 
   const defaultFormDate =
-    selectedDate !== "all"
-      ? selectedDate
-      : trip.startDate || getTodayIso();
+    selectedDate !== "all" ? selectedDate : trip.startDate || getTodayIso();
 
   const openAddModal = () => {
     setEditingItem(null);
@@ -82,7 +122,6 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
@@ -135,7 +174,6 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
         </div>
       )}
 
-      {/* Peringatan jadwal bentrok */}
       {conflictIds.size > 0 && (
         <div
           role="alert"
@@ -151,7 +189,6 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
         </div>
       )}
 
-      {/* Filter Hari */}
       {dayGroups.length > 0 && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
           <button
@@ -186,7 +223,6 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
         </div>
       )}
 
-      {/* Daftar Per Hari */}
       {visibleGroups.length === 0 ? (
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 text-center">
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
@@ -210,7 +246,6 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
         </div>
       )}
 
-      {/* Floating Action Button untuk HP */}
       <button
         type="button"
         onClick={openAddModal}

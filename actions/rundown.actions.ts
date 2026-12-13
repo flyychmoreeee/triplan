@@ -4,7 +4,15 @@ import { revalidatePath } from "next/cache";
 import { formatDbError } from "@/lib/db-error";
 import * as rundownService from "@/services/rundown.service";
 import { fail, ok, type ActionResult } from "@/types/action-result";
-import type { RundownEntry, RundownInput } from "@/types/rundown";
+import type {
+  RundownBundle,
+  RundownEntry,
+  RundownInput,
+} from "@/types/rundown";
+
+export async function getRundownBundleAction(): Promise<RundownBundle> {
+  return rundownService.getRundownBundle();
+}
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;

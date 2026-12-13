@@ -7,9 +7,14 @@ import { fail, ok, type ActionResult } from "@/types/action-result";
 import type {
   ExpenseEntry,
   ExpenseInput,
+  FinanceBundle,
   FundEntry,
   FundInput,
 } from "@/types/finance";
+
+export async function getFinanceBundleAction(): Promise<FinanceBundle> {
+  return financeService.getFinanceBundle();
+}
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

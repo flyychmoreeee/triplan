@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Plus, X } from "lucide-react";
+import { AlertCircle, Plus, RefreshCw, X } from "lucide-react";
 import { useConsumable } from "@/hooks";
 import type {
-  ConsumableBundle,
   ConsumableEntry,
   ConsumableInput,
   EquipmentEntry,
@@ -15,19 +14,32 @@ import { ConsumableOverviewSection } from "./consumable-overview-section";
 import { EquipmentFormModal } from "./equipment-form-modal";
 import { EquipmentListSection } from "./equipment-list-section";
 
-interface ConsumableWorkspaceProps {
-  initialData: ConsumableBundle;
-}
-
 type ConsumableTab = "konsumsi" | "perlengkapan";
 
-export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
+function ConsumableSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="space-y-2">
+        <div className="h-7 w-40 rounded-lg bg-zinc-200/80 dark:bg-zinc-800" />
+        <div className="h-4 w-80 max-w-full rounded-lg bg-zinc-100 dark:bg-zinc-800/60" />
+      </div>
+      <div className="h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800" />
+      <div className="h-44 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+      <div className="space-y-2.5">
+        <div className="h-24 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+        <div className="h-24 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+      </div>
+    </div>
+  );
+}
+
+export function ConsumableWorkspace() {
   const [activeTab, setActiveTab] = useState<ConsumableTab>("konsumsi");
   const {
-    items,
-    equipments,
-    units,
-    members,
+    data,
+    isLoading,
+    isError,
+    refetch,
     error,
     clearError,
     addConsumable,
@@ -38,7 +50,7 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
     updateEquipment,
     toggleEquipmentPrepared,
     deleteEquipment,
-  } = useConsumable(initialData);
+  } = useConsumable();
 
   const [consumableModalOpen, setConsumableModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ConsumableEntry | null>(null);
@@ -46,6 +58,30 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
   const [equipmentModalOpen, setEquipmentModalOpen] = useState(false);
   const [editingEquipment, setEditingEquipment] =
     useState<EquipmentEntry | null>(null);
+
+  if (isLoading) {
+    return <ConsumableSkeleton />;
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 text-center space-y-3">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          Gagal memuat data konsumsi dari database.
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium cursor-pointer"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Coba Lagi</span>
+        </button>
+      </div>
+    );
+  }
+
+  const { items, equipments, units, members } = data;
 
   const openAddModal = () => {
     if (activeTab === "konsumsi") {
@@ -117,7 +153,6 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
         </div>
       )}
 
-      {/* Tab Switcher: Makanan & Minuman / Perlengkapan */}
       <div
         role="tablist"
         aria-label="Tab konsumsi"
@@ -178,7 +213,6 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
         />
       )}
 
-      {/* Floating Action Button untuk HP */}
       <button
         type="button"
         onClick={openAddModal}

@@ -1,33 +1,48 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createExpenseAction,
   createFundAction,
   deleteExpenseAction,
   deleteFundAction,
+  getFinanceBundleAction,
   setExpensePaidAction,
   updateExpenseAction,
   updateFundAction,
 } from "@/actions/finance.actions";
-import type {
-  ExpenseEntry,
-  ExpenseInput,
-  FinanceBundle,
-  FundEntry,
-  FundInput,
-} from "@/types/finance";
+import { queryKeys } from "@/lib/query-keys";
+import type { ExpenseInput, FinanceBundle, FundInput } from "@/types/finance";
 
-export function useFinance(initialData: FinanceBundle) {
-  const [funds, setFunds] = useState<FundEntry[]>(initialData.funds);
-  const [expenses, setExpenses] = useState<ExpenseEntry[]>(
-    initialData.expenses
-  );
+export function useFinance() {
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busyCount, setBusyCount] = useState(0);
 
+  const query = useQuery({
+    queryKey: queryKeys.finance,
+    queryFn: () => getFinanceBundleAction(),
+  });
+
   const isPending = busyCount > 0;
   const clearError = useCallback(() => setError(null), []);
+
+  const updateCache = useCallback(
+    (updater: (prev: FinanceBundle) => FinanceBundle) => {
+      queryClient.setQueryData<FinanceBundle>(queryKeys.finance, (prev) =>
+        prev ? updater(prev) : prev
+      );
+    },
+    [queryClient]
+  );
+
+  const markDashboardStale = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.dashboard,
+      refetchType: "none",
+    });
+  }, [queryClient]);
 
   const runMutation = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
     setError(null);
@@ -48,10 +63,11 @@ export function useFinance(initialData: FinanceBundle) {
           setError(res.error);
           return false;
         }
-        setFunds((prev) => [res.data, ...prev]);
+        updateCache((prev) => ({ ...prev, funds: [res.data, ...prev.funds] }));
+        markDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDashboardStale]
   );
 
   const updateFund = useCallback(
@@ -62,10 +78,14 @@ export function useFinance(initialData: FinanceBundle) {
           setError(res.error);
           return false;
         }
-        setFunds((prev) => prev.map((f) => (f.id === id ? res.data : f)));
+        updateCache((prev) => ({
+          ...prev,
+          funds: prev.funds.map((f) => (f.id === id ? res.data : f)),
+        }));
+        markDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDashboardStale]
   );
 
   const deleteFund = useCallback(
@@ -76,10 +96,14 @@ export function useFinance(initialData: FinanceBundle) {
           setError(res.error);
           return false;
         }
-        setFunds((prev) => prev.filter((f) => f.id !== id));
+        updateCache((prev) => ({
+          ...prev,
+          funds: prev.funds.filter((f) => f.id !== id),
+        }));
+        markDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDashboardStale]
   );
 
   // ---- Expenses ----
@@ -91,10 +115,14 @@ export function useFinance(initialData: FinanceBundle) {
           setError(res.error);
           return false;
         }
-        setExpenses((prev) => [res.data, ...prev]);
+        updateCache((prev) => ({
+          ...prev,
+          expenses: [res.data, ...prev.expenses],
+        }));
+        markDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDashboardStale]
   );
 
   const updateExpense = useCallback(
@@ -105,36 +133,45 @@ export function useFinance(initialData: FinanceBundle) {
           setError(res.error);
           return false;
         }
-        setExpenses((prev) => prev.map((e) => (e.id === id ? res.data : e)));
+        updateCache((prev) => ({
+          ...prev,
+          expenses: prev.expenses.map((e) => (e.id === id ? res.data : e)),
+        }));
+        markDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDashboardStale]
   );
 
   const toggleExpensePaid = useCallback(
     async (id: number): Promise<boolean> => {
-      const target = expenses.find((e) => e.id === id);
+      const target = query.data?.expenses.find((e) => e.id === id);
       if (!target) return false;
 
       const nextPaid = !target.paid;
 
-      // Optimistic toggle
-      setExpenses((prev) =>
-        prev.map((e) => (e.id === id ? { ...e, paid: nextPaid } : e))
-      );
+      updateCache((prev) => ({
+        ...prev,
+        expenses: prev.expenses.map((e) =>
+          e.id === id ? { ...e, paid: nextPaid } : e
+        ),
+      }));
 
       const res = await setExpensePaidAction(id, nextPaid);
       if (!res.ok) {
-        setExpenses((prev) =>
-          prev.map((e) => (e.id === id ? { ...e, paid: !nextPaid } : e))
-        );
+        updateCache((prev) => ({
+          ...prev,
+          expenses: prev.expenses.map((e) =>
+            e.id === id ? { ...e, paid: !nextPaid } : e
+          ),
+        }));
         setError(res.error);
         return false;
       }
 
       return true;
     },
-    [expenses]
+    [query.data?.expenses, updateCache]
   );
 
   const deleteExpense = useCallback(
@@ -145,19 +182,21 @@ export function useFinance(initialData: FinanceBundle) {
           setError(res.error);
           return false;
         }
-        setExpenses((prev) => prev.filter((e) => e.id !== id));
+        updateCache((prev) => ({
+          ...prev,
+          expenses: prev.expenses.filter((e) => e.id !== id),
+        }));
+        markDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDashboardStale]
   );
 
   return {
-    funds,
-    expenses,
-    consumableTotal: initialData.consumableTotal,
-    fundCategories: initialData.fundCategories,
-    expenseCategories: initialData.expenseCategories,
-    members: initialData.members,
+    data: query.data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
     isPending,
     error,
     clearError,

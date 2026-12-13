@@ -6,10 +6,15 @@ import * as consumableService from "@/services/consumable.service";
 import { fail, ok, type ActionResult } from "@/types/action-result";
 import {
   CONSUMABLE_TYPES,
+  type ConsumableBundle,
   type ConsumableEntry,
   type ConsumableInput,
   type EquipmentEntry,
 } from "@/types/consumable";
+
+export async function getConsumableBundleAction(): Promise<ConsumableBundle> {
+  return consumableService.getConsumableBundle();
+}
 
 function validateConsumableInput(input: ConsumableInput): string | null {
   if (!input.name.trim()) {

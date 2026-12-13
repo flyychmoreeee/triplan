@@ -1,24 +1,44 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createRundownItemAction,
   deleteRundownItemAction,
+  getRundownBundleAction,
   updateRundownItemAction,
 } from "@/actions/rundown.actions";
-import type {
-  RundownBundle,
-  RundownEntry,
-  RundownInput,
-} from "@/types/rundown";
+import { queryKeys } from "@/lib/query-keys";
+import type { RundownBundle, RundownInput } from "@/types/rundown";
 
-export function useRundown(initialData: RundownBundle) {
-  const [items, setItems] = useState<RundownEntry[]>(initialData.items);
+export function useRundown() {
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busyCount, setBusyCount] = useState(0);
 
+  const query = useQuery({
+    queryKey: queryKeys.rundown,
+    queryFn: () => getRundownBundleAction(),
+  });
+
   const isPending = busyCount > 0;
   const clearError = useCallback(() => setError(null), []);
+
+  const updateCache = useCallback(
+    (updater: (prev: RundownBundle) => RundownBundle) => {
+      queryClient.setQueryData<RundownBundle>(queryKeys.rundown, (prev) =>
+        prev ? updater(prev) : prev
+      );
+    },
+    [queryClient]
+  );
+
+  const markDashboardStale = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.dashboard,
+      refetchType: "none",
+    });
+  }, [queryClient]);
 
   const runMutation = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
     setError(null);
@@ -38,10 +58,11 @@ export function useRundown(initialData: RundownBundle) {
           setError(res.error);
           return false;
         }
-        setItems((prev) => [...prev, res.data]);
+        updateCache((prev) => ({ ...prev, items: [...prev.items, res.data] }));
+        markDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDashboardStale]
   );
 
   const updateItem = useCallback(
@@ -52,10 +73,14 @@ export function useRundown(initialData: RundownBundle) {
           setError(res.error);
           return false;
         }
-        setItems((prev) => prev.map((i) => (i.id === id ? res.data : i)));
+        updateCache((prev) => ({
+          ...prev,
+          items: prev.items.map((i) => (i.id === id ? res.data : i)),
+        }));
+        markDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDashboardStale]
   );
 
   const deleteItem = useCallback(
@@ -66,17 +91,21 @@ export function useRundown(initialData: RundownBundle) {
           setError(res.error);
           return false;
         }
-        setItems((prev) => prev.filter((i) => i.id !== id));
+        updateCache((prev) => ({
+          ...prev,
+          items: prev.items.filter((i) => i.id !== id),
+        }));
+        markDashboardStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDashboardStale]
   );
 
   return {
-    trip: initialData.trip,
-    items,
-    members: initialData.members,
-    games: initialData.games,
+    data: query.data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
     isPending,
     error,
     clearError,

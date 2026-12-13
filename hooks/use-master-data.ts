@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createExpenseCategoryAction,
   createFundCategoryAction,
@@ -12,6 +13,7 @@ import {
   deleteItemAction,
   deleteMemberAction,
   deleteUnitAction,
+  getMasterDataBundleAction,
   saveTripAction,
   setMemberMeetingPointAction,
   updateExpenseCategoryAction,
@@ -20,16 +22,40 @@ import {
   updateMemberAction,
   updateUnitAction,
 } from "@/actions/master-data.actions";
+import { queryKeys } from "@/lib/query-keys";
 import type { MasterDataBundle, SaveTripInput } from "@/types/master-data";
 
-export function useMasterData(initialData: MasterDataBundle) {
-  const [data, setData] = useState<MasterDataBundle>(initialData);
+export function useMasterData() {
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busyCount, setBusyCount] = useState(0);
 
-  const isPending = busyCount > 0;
+  const query = useQuery({
+    queryKey: queryKeys.masterData,
+    queryFn: () => getMasterDataBundleAction(),
+  });
 
+  const isPending = busyCount > 0;
   const clearError = useCallback(() => setError(null), []);
+
+  const updateCache = useCallback(
+    (updater: (prev: MasterDataBundle) => MasterDataBundle) => {
+      queryClient.setQueryData<MasterDataBundle>(
+        queryKeys.masterData,
+        (prev) => (prev ? updater(prev) : prev)
+      );
+    },
+    [queryClient]
+  );
+
+  const markStale = useCallback(
+    (keys: readonly (readonly string[])[]) => {
+      for (const queryKey of keys) {
+        void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+      }
+    },
+    [queryClient]
+  );
 
   const runMutation = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
     setError(null);
@@ -50,10 +76,11 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({ ...prev, trip: res.data }));
+        updateCache((prev) => ({ ...prev, trip: res.data }));
+        markStale([queryKeys.dashboard, queryKeys.rundown]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   // ---- Members ----
@@ -65,10 +92,11 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({ ...prev, members: [...prev.members, res.data] }));
+        updateCache((prev) => ({ ...prev, members: [...prev.members, res.data] }));
+        markStale([queryKeys.finance, queryKeys.consumable, queryKeys.rundown]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const updateMember = useCallback(
@@ -79,24 +107,29 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           members: prev.members.map((m) => (m.id === id ? res.data : m)),
         }));
+        markStale([
+          queryKeys.dashboard,
+          queryKeys.finance,
+          queryKeys.consumable,
+          queryKeys.rundown,
+        ]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const toggleMemberMeetingPoint = useCallback(
     async (id: number): Promise<boolean> => {
-      const target = data.members.find((m) => m.id === id);
+      const target = query.data?.members.find((m) => m.id === id);
       if (!target) return false;
 
       const nextValue = !target.atMeetingPoint;
 
-      // Optimistic toggle for instant day-H checklist feedback
-      setData((prev) => ({
+      updateCache((prev) => ({
         ...prev,
         members: prev.members.map((m) =>
           m.id === id ? { ...m, atMeetingPoint: nextValue } : m
@@ -105,8 +138,7 @@ export function useMasterData(initialData: MasterDataBundle) {
 
       const res = await setMemberMeetingPointAction(id, nextValue);
       if (!res.ok) {
-        // Rollback on failure
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           members: prev.members.map((m) =>
             m.id === id ? { ...m, atMeetingPoint: !nextValue } : m
@@ -118,7 +150,7 @@ export function useMasterData(initialData: MasterDataBundle) {
 
       return true;
     },
-    [data.members]
+    [query.data?.members, updateCache]
   );
 
   const deleteMember = useCallback(
@@ -129,13 +161,19 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           members: prev.members.filter((m) => m.id !== id),
         }));
+        markStale([
+          queryKeys.dashboard,
+          queryKeys.finance,
+          queryKeys.consumable,
+          queryKeys.rundown,
+        ]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   // ---- Units ----
@@ -147,15 +185,16 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           units: [...prev.units, res.data].sort((a, b) =>
             a.name.localeCompare(b.name, "id")
           ),
         }));
+        markStale([queryKeys.consumable, queryKeys.games]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const updateUnit = useCallback(
@@ -166,7 +205,7 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           units: prev.units
             .map((u) => (u.id === id ? res.data : u))
@@ -175,9 +214,10 @@ export function useMasterData(initialData: MasterDataBundle) {
             item.unitId === id ? { ...item, unitName: res.data.name } : item
           ),
         }));
+        markStale([queryKeys.consumable, queryKeys.games]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const deleteUnit = useCallback(
@@ -188,13 +228,14 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           units: prev.units.filter((u) => u.id !== id),
         }));
+        markStale([queryKeys.consumable, queryKeys.games]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   // ---- Items ----
@@ -206,10 +247,11 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({ ...prev, items: [...prev.items, res.data] }));
+        updateCache((prev) => ({ ...prev, items: [...prev.items, res.data] }));
+        markStale([queryKeys.games]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const updateItem = useCallback(
@@ -220,13 +262,14 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           items: prev.items.map((item) => (item.id === id ? res.data : item)),
         }));
+        markStale([queryKeys.games]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const deleteItem = useCallback(
@@ -237,13 +280,14 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           items: prev.items.filter((item) => item.id !== id),
         }));
+        markStale([queryKeys.games]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   // ---- Fund Categories ----
@@ -255,13 +299,14 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           fundCategories: [...prev.fundCategories, res.data],
         }));
+        markStale([queryKeys.finance]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const updateFundCategory = useCallback(
@@ -272,15 +317,16 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           fundCategories: prev.fundCategories.map((c) =>
             c.id === id ? res.data : c
           ),
         }));
+        markStale([queryKeys.finance, queryKeys.dashboard]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const deleteFundCategory = useCallback(
@@ -291,13 +337,14 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           fundCategories: prev.fundCategories.filter((c) => c.id !== id),
         }));
+        markStale([queryKeys.finance]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   // ---- Expense Categories ----
@@ -309,13 +356,14 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           expenseCategories: [...prev.expenseCategories, res.data],
         }));
+        markStale([queryKeys.finance]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const updateExpenseCategory = useCallback(
@@ -326,15 +374,16 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           expenseCategories: prev.expenseCategories.map((c) =>
             c.id === id ? res.data : c
           ),
         }));
+        markStale([queryKeys.finance, queryKeys.dashboard]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   const deleteExpenseCategory = useCallback(
@@ -345,17 +394,21 @@ export function useMasterData(initialData: MasterDataBundle) {
           setError(res.error);
           return false;
         }
-        setData((prev) => ({
+        updateCache((prev) => ({
           ...prev,
           expenseCategories: prev.expenseCategories.filter((c) => c.id !== id),
         }));
+        markStale([queryKeys.finance]);
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markStale]
   );
 
   return {
-    data,
+    data: query.data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
     isPending,
     error,
     clearError,

@@ -5,7 +5,11 @@ import { formatDbError } from "@/lib/db-error";
 import { detectLinkPlatform } from "@/lib/games-utils";
 import * as gamesService from "@/services/games.service";
 import { fail, ok, type ActionResult } from "@/types/action-result";
-import type { GameEntry, GameInput } from "@/types/games";
+import type { GameEntry, GameInput, GamesBundle } from "@/types/games";
+
+export async function getGamesBundleAction(): Promise<GamesBundle> {
+  return gamesService.getGamesBundle();
+}
 
 function normalizeAndValidateGameInput(
   input: GameInput

@@ -1,17 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Scale, X } from "lucide-react";
+import { AlertCircle, RefreshCw, Scale, X } from "lucide-react";
 import { useMasterData } from "@/hooks";
-import type { MasterDataBundle } from "@/types/master-data";
 import { CategoryManagerSection } from "./category-manager-section";
 import { ItemsSection } from "./items-section";
 import { MembersSection } from "./members-section";
 import { TripInfoSection } from "./trip-info-section";
-
-interface SettingsWorkspaceProps {
-  initialData: MasterDataBundle;
-}
 
 type SettingsTab = "all" | "trip" | "members" | "items" | "units" | "categories";
 
@@ -24,10 +19,34 @@ const TABS: readonly { id: SettingsTab; label: string }[] = [
   { id: "categories", label: "Kategori" },
 ] as const;
 
-export function SettingsWorkspace({ initialData }: SettingsWorkspaceProps) {
+function SettingsSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="space-y-2">
+        <div className="h-7 w-56 rounded-lg bg-zinc-200/80 dark:bg-zinc-800" />
+        <div className="h-4 w-80 max-w-full rounded-lg bg-zinc-100 dark:bg-zinc-800/60" />
+      </div>
+      <div className="flex gap-2">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-9 w-20 rounded-xl bg-zinc-100 dark:bg-zinc-800/70"
+          />
+        ))}
+      </div>
+      <div className="h-64 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+      <div className="h-48 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+    </div>
+  );
+}
+
+export function SettingsWorkspace() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("all");
   const {
     data,
+    isLoading,
+    isError,
+    refetch,
     error,
     clearError,
     saveTrip,
@@ -47,7 +66,29 @@ export function SettingsWorkspace({ initialData }: SettingsWorkspaceProps) {
     addExpenseCategory,
     updateExpenseCategory,
     deleteExpenseCategory,
-  } = useMasterData(initialData);
+  } = useMasterData();
+
+  if (isLoading) {
+    return <SettingsSkeleton />;
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 text-center space-y-3">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          Gagal memuat data pengaturan dari database.
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium cursor-pointer"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Coba Lagi</span>
+        </button>
+      </div>
+    );
+  }
 
   const showSection = (tab: Exclude<SettingsTab, "all">) =>
     activeTab === "all" || activeTab === tab;

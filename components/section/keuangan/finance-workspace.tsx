@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Plus, X } from "lucide-react";
+import { AlertCircle, Plus, RefreshCw, X } from "lucide-react";
 import { useFinance } from "@/hooks";
 import type {
   ExpenseEntry,
   ExpenseInput,
-  FinanceBundle,
   FundEntry,
   FundInput,
 } from "@/types/finance";
@@ -16,21 +15,32 @@ import { FinanceOverviewSection } from "./finance-overview-section";
 import { FundFormModal } from "./fund-form-modal";
 import { FundListSection } from "./fund-list-section";
 
-interface FinanceWorkspaceProps {
-  initialData: FinanceBundle;
-}
-
 type FinanceTab = "pemasukan" | "pengeluaran";
 
-export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
+function FinanceSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="space-y-2">
+        <div className="h-7 w-40 rounded-lg bg-zinc-200/80 dark:bg-zinc-800" />
+        <div className="h-4 w-72 max-w-full rounded-lg bg-zinc-100 dark:bg-zinc-800/60" />
+      </div>
+      <div className="h-40 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+      <div className="h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800" />
+      <div className="space-y-2.5">
+        <div className="h-24 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+        <div className="h-24 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+      </div>
+    </div>
+  );
+}
+
+export function FinanceWorkspace() {
   const [activeTab, setActiveTab] = useState<FinanceTab>("pemasukan");
   const {
-    funds,
-    expenses,
-    consumableTotal,
-    fundCategories,
-    expenseCategories,
-    members,
+    data,
+    isLoading,
+    isError,
+    refetch,
     error,
     clearError,
     addFund,
@@ -40,7 +50,7 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
     updateExpense,
     toggleExpensePaid,
     deleteExpense,
-  } = useFinance(initialData);
+  } = useFinance();
 
   const [fundModalOpen, setFundModalOpen] = useState(false);
   const [editingFund, setEditingFund] = useState<FundEntry | null>(null);
@@ -49,6 +59,37 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
   const [editingExpense, setEditingExpense] = useState<ExpenseEntry | null>(
     null
   );
+
+  if (isLoading) {
+    return <FinanceSkeleton />;
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 text-center space-y-3">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          Gagal memuat data keuangan dari database.
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium cursor-pointer"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Coba Lagi</span>
+        </button>
+      </div>
+    );
+  }
+
+  const {
+    funds,
+    expenses,
+    consumableTotal,
+    fundCategories,
+    expenseCategories,
+    members,
+  } = data;
 
   const totalIncome = funds.reduce((sum, f) => sum + f.amount, 0);
   const otherExpenseTotal = expenses.reduce((sum, e) => sum + e.amount, 0);
@@ -79,7 +120,6 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
@@ -124,14 +164,12 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
         </div>
       )}
 
-      {/* Ringkasan Saldo */}
       <FinanceOverviewSection
         totalIncome={totalIncome}
         consumableTotal={consumableTotal}
         otherExpenseTotal={otherExpenseTotal}
       />
 
-      {/* Tab Switcher: Pemasukan / Pengeluaran */}
       <div
         role="tablist"
         aria-label="Tab keuangan"
@@ -166,7 +204,6 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
         </button>
       </div>
 
-      {/* Konten Tab */}
       {activeTab === "pemasukan" ? (
         <FundListSection
           funds={funds}
@@ -190,7 +227,6 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
         />
       )}
 
-      {/* Floating Action Button untuk HP */}
       <button
         type="button"
         onClick={openAddModal}
@@ -204,7 +240,6 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
         <Plus className="w-6 h-6" strokeWidth={2.2} />
       </button>
 
-      {/* Reusable Modals */}
       <FundFormModal
         open={fundModalOpen}
         onClose={() => setFundModalOpen(false)}

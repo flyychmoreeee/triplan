@@ -1,21 +1,49 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createGameAction,
   deleteGameAction,
+  getGamesBundleAction,
   setGameItemPreparedAction,
   updateGameAction,
 } from "@/actions/games.actions";
-import type { GameEntry, GameInput, GamesBundle } from "@/types/games";
+import { queryKeys } from "@/lib/query-keys";
+import type { GameInput, GamesBundle } from "@/types/games";
 
-export function useGames(initialData: GamesBundle) {
-  const [games, setGames] = useState<GameEntry[]>(initialData.games);
+export function useGames() {
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busyCount, setBusyCount] = useState(0);
 
+  const query = useQuery({
+    queryKey: queryKeys.games,
+    queryFn: () => getGamesBundleAction(),
+  });
+
   const isPending = busyCount > 0;
   const clearError = useCallback(() => setError(null), []);
+
+  const updateCache = useCallback(
+    (updater: (prev: GamesBundle) => GamesBundle) => {
+      queryClient.setQueryData<GamesBundle>(queryKeys.games, (prev) =>
+        prev ? updater(prev) : prev
+      );
+    },
+    [queryClient]
+  );
+
+  const markDependentStale = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.rundown,
+      refetchType: "none",
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.dashboard,
+      refetchType: "none",
+    });
+  }, [queryClient]);
 
   const runMutation = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
     setError(null);
@@ -35,10 +63,11 @@ export function useGames(initialData: GamesBundle) {
           setError(res.error);
           return false;
         }
-        setGames((prev) => [res.data, ...prev]);
+        updateCache((prev) => ({ ...prev, games: [res.data, ...prev.games] }));
+        markDependentStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDependentStale]
   );
 
   const updateGame = useCallback(
@@ -49,23 +78,27 @@ export function useGames(initialData: GamesBundle) {
           setError(res.error);
           return false;
         }
-        setGames((prev) => prev.map((g) => (g.id === id ? res.data : g)));
+        updateCache((prev) => ({
+          ...prev,
+          games: prev.games.map((g) => (g.id === id ? res.data : g)),
+        }));
+        markDependentStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDependentStale]
   );
 
   const toggleItemPrepared = useCallback(
     async (gameId: number, itemId: number): Promise<boolean> => {
-      const targetGame = games.find((g) => g.id === gameId);
+      const targetGame = query.data?.games.find((g) => g.id === gameId);
       const targetItem = targetGame?.items.find((i) => i.itemId === itemId);
       if (!targetItem) return false;
 
       const nextPrepared = !targetItem.prepared;
 
-      // Optimistic toggle
-      setGames((prev) =>
-        prev.map((game) =>
+      updateCache((prev) => ({
+        ...prev,
+        games: prev.games.map((game) =>
           game.id === gameId
             ? {
                 ...game,
@@ -76,14 +109,14 @@ export function useGames(initialData: GamesBundle) {
                 ),
               }
             : game
-        )
-      );
+        ),
+      }));
 
       const res = await setGameItemPreparedAction(gameId, itemId, nextPrepared);
       if (!res.ok) {
-        // Rollback
-        setGames((prev) =>
-          prev.map((game) =>
+        updateCache((prev) => ({
+          ...prev,
+          games: prev.games.map((game) =>
             game.id === gameId
               ? {
                   ...game,
@@ -94,15 +127,15 @@ export function useGames(initialData: GamesBundle) {
                   ),
                 }
               : game
-          )
-        );
+          ),
+        }));
         setError(res.error);
         return false;
       }
 
       return true;
     },
-    [games]
+    [query.data?.games, updateCache]
   );
 
   const deleteGame = useCallback(
@@ -113,15 +146,21 @@ export function useGames(initialData: GamesBundle) {
           setError(res.error);
           return false;
         }
-        setGames((prev) => prev.filter((g) => g.id !== id));
+        updateCache((prev) => ({
+          ...prev,
+          games: prev.games.filter((g) => g.id !== id),
+        }));
+        markDependentStale();
         return true;
       }),
-    [runMutation]
+    [runMutation, updateCache, markDependentStale]
   );
 
   return {
-    games,
-    masterItems: initialData.masterItems,
+    data: query.data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
     isPending,
     error,
     clearError,

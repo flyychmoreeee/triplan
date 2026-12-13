@@ -1,36 +1,73 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Plus, X } from "lucide-react";
+import { AlertCircle, Plus, RefreshCw, X } from "lucide-react";
 import { useGames } from "@/hooks";
 import { aggregateGameItems } from "@/lib/games-utils";
-import type { GameEntry, GameInput, GamesBundle } from "@/types/games";
+import type { GameEntry, GameInput } from "@/types/games";
 import { GameFormModal } from "./game-form-modal";
 import { GameListSection } from "./game-list-section";
 import { ItemRecapSection } from "./item-recap-section";
 
-interface GamesWorkspaceProps {
-  initialData: GamesBundle;
-}
-
 type GamesTab = "games" | "rekap";
 
-export function GamesWorkspace({ initialData }: GamesWorkspaceProps) {
+function GamesSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="space-y-2">
+        <div className="h-7 w-36 rounded-lg bg-zinc-200/80 dark:bg-zinc-800" />
+        <div className="h-4 w-72 max-w-full rounded-lg bg-zinc-100 dark:bg-zinc-800/60" />
+      </div>
+      <div className="h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800" />
+      <div className="space-y-3">
+        <div className="h-44 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+        <div className="h-44 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800" />
+      </div>
+    </div>
+  );
+}
+
+export function GamesWorkspace() {
   const [activeTab, setActiveTab] = useState<GamesTab>("games");
   const {
-    games,
-    masterItems,
+    data,
+    isLoading,
+    isError,
+    refetch,
     error,
     clearError,
     addGame,
     updateGame,
     toggleItemPrepared,
     deleteGame,
-  } = useGames(initialData);
+  } = useGames();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingGame, setEditingGame] = useState<GameEntry | null>(null);
 
+  if (isLoading) {
+    return <GamesSkeleton />;
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 text-center space-y-3">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          Gagal memuat data games dari database.
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium cursor-pointer"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Coba Lagi</span>
+        </button>
+      </div>
+    );
+  }
+
+  const { games, masterItems } = data;
   const recapItems = aggregateGameItems(games);
   const totalDuration = games.reduce((sum, g) => sum + g.durationMinutes, 0);
 
@@ -89,7 +126,6 @@ export function GamesWorkspace({ initialData }: GamesWorkspaceProps) {
         </div>
       )}
 
-      {/* Tab Switcher: Daftar Games / Rekap Barang */}
       <div
         role="tablist"
         aria-label="Tab games"
@@ -141,7 +177,6 @@ export function GamesWorkspace({ initialData }: GamesWorkspaceProps) {
         />
       )}
 
-      {/* Floating Action Button untuk HP */}
       <button
         type="button"
         onClick={openAddModal}

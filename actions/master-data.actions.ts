@@ -7,11 +7,16 @@ import { fail, ok, type ActionResult } from "@/types/action-result";
 import type {
   CategoryItem,
   GamePropItem,
+  MasterDataBundle,
   MemberItem,
   SaveTripInput,
   TripInfo,
   UnitItem,
 } from "@/types/master-data";
+
+export async function getMasterDataBundleAction(): Promise<MasterDataBundle> {
+  return masterDataService.getMasterDataBundle();
+}
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
