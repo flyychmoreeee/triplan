@@ -1,0 +1,263 @@
+"use client";
+
+import { useState } from "react";
+import { Package, Pencil, Plus, Trash2, X } from "lucide-react";
+import type { GamePropItem, UnitItem } from "@/lib/master-data-mock";
+
+interface ItemsSectionProps {
+  items: GamePropItem[];
+  units: UnitItem[];
+  onAdd: (name: string, unit: string) => void;
+  onUpdate: (id: string, name: string, unit: string) => void;
+  onDelete: (id: string) => void;
+}
+
+const INPUT_CLASS =
+  "w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-zinc-50/70 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 dark:focus:ring-zinc-100/15 focus:border-zinc-400 dark:focus:border-zinc-600 transition-colors";
+
+export function ItemsSection({
+  items,
+  units,
+  onAdd,
+  onUpdate,
+  onDelete,
+}: ItemsSectionProps) {
+  const defaultUnit = units[0]?.name ?? "pcs";
+  const [isAdding, setIsAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newUnit, setNewUnit] = useState<string>(defaultUnit);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editUnit, setEditUnit] = useState<string>(defaultUnit);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const handleAddSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    onAdd(newName.trim(), newUnit || defaultUnit);
+    setNewName("");
+    setNewUnit(defaultUnit);
+    setIsAdding(false);
+  };
+
+  const startEdit = (item: GamePropItem) => {
+    setConfirmDeleteId(null);
+    setEditingId(item.id);
+    setEditName(item.name);
+    setEditUnit(item.unit);
+  };
+
+  const handleEditSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingId || !editName.trim()) return;
+    onUpdate(editingId, editName.trim(), editUnit);
+    setEditingId(null);
+  };
+
+  return (
+    <section
+      aria-label="Data barang games"
+      className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors space-y-4"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200/70 dark:border-zinc-700/70 text-zinc-800 dark:text-zinc-200 shrink-0">
+            <Package className="w-4 h-4" strokeWidth={1.8} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                Barang Games
+              </h2>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 tabular-nums">
+                {items.length}
+              </span>
+            </div>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Daftar perlengkapan games (tanpa biaya/harga) untuk dipilih di menu
+              Games.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setIsAdding((prev) => !prev);
+            setEditingId(null);
+          }}
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shrink-0 cursor-pointer"
+        >
+          {isAdding ? (
+            <>
+              <X className="w-3.5 h-3.5" strokeWidth={2} />
+              <span>Batal</span>
+            </>
+          ) : (
+            <>
+              <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+              <span>Tambah</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {isAdding && (
+        <form
+          onSubmit={handleAddSubmit}
+          className="p-4 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800 space-y-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Nama barang (mis. Gelas plastik) *"
+              className={`${INPUT_CLASS} sm:col-span-2`}
+            />
+            <select
+              value={newUnit}
+              onChange={(e) => setNewUnit(e.target.value)}
+              aria-label="Satuan barang"
+              className={INPUT_CLASS}
+            >
+              {units.map((unit) => (
+                <option key={unit.id} value={unit.name}>
+                  Satuan: {unit.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+            >
+              Simpan Barang
+            </button>
+          </div>
+        </form>
+      )}
+
+      {items.length === 0 ? (
+        <p className="text-xs text-zinc-400 dark:text-zinc-500 text-center py-6">
+          Belum ada data barang. Ketuk Tambah untuk mulai mencatat.
+        </p>
+      ) : (
+        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800/80 -mx-1">
+          {items.map((item) => {
+            const isEditing = editingId === item.id;
+            const isConfirmingDelete = confirmDeleteId === item.id;
+
+            if (isEditing) {
+              return (
+                <li key={item.id} className="py-3 px-1">
+                  <form onSubmit={handleEditSubmit} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input
+                        type="text"
+                        required
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        placeholder="Nama barang"
+                        className={`${INPUT_CLASS} sm:col-span-2`}
+                      />
+                      <select
+                        value={editUnit}
+                        onChange={(e) => setEditUnit(e.target.value)}
+                        aria-label="Satuan barang"
+                        className={INPUT_CLASS}
+                      >
+                        {units.map((unit) => (
+                          <option key={unit.id} value={unit.name}>
+                            Satuan: {unit.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="min-h-[38px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        className="min-h-[38px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+                      >
+                        Simpan
+                      </button>
+                    </div>
+                  </form>
+                </li>
+              );
+            }
+
+            return (
+              <li
+                key={item.id}
+                className="flex items-center justify-between gap-3 py-3 px-1"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <p className="text-sm font-medium text-zinc-950 dark:text-zinc-50 truncate">
+                    {item.name}
+                  </p>
+                  <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 shrink-0">
+                    {item.unit}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  {isConfirmingDelete ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDelete(item.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="min-h-[36px] px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                      >
+                        Hapus
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => startEdit(item)}
+                        aria-label={`Ubah ${item.name}`}
+                        className="flex items-center justify-center w-9 h-9 rounded-lg text-zinc-400 hover:text-zinc-950 hover:bg-zinc-100 dark:hover:text-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" strokeWidth={1.8} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(item.id)}
+                        aria-label={`Hapus ${item.name}`}
+                        className="flex items-center justify-center w-9 h-9 rounded-lg text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" strokeWidth={1.8} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
