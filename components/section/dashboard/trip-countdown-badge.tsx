@@ -26,17 +26,17 @@ export function TripCountdownBadge({
   if (!countdown) {
     return (
       <div className="inline-flex items-center gap-2 h-6">
-        <span className="inline-block w-12 h-5 rounded-full bg-zinc-100 animate-pulse" />
+        <span className="inline-block w-12 h-5 rounded-full bg-zinc-100 dark:bg-zinc-800 animate-pulse" />
       </div>
     );
   }
 
   return (
     <div className="inline-flex items-center gap-2">
-      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-950 text-white tracking-tight">
+      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 tracking-tight">
         {countdown.badge}
       </span>
-      <span className="text-xs font-medium text-zinc-500">
+      <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
         {countdown.sublabel}
       </span>
     </div>
