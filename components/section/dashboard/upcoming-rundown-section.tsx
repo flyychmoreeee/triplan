@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, Clock, MapPin, User } from "lucide-react";
-import type { UpcomingRundownItem } from "@/lib/dashboard-mock";
+import type { UpcomingRundownItem } from "@/types/dashboard";
 
 interface UpcomingRundownSectionProps {
   items: UpcomingRundownItem[];

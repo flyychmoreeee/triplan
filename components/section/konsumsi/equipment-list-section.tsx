@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { Pencil, Search, Trash2, X } from "lucide-react";
 import { Pagination } from "@/components/ui";
-import type { EquipmentEntry } from "@/lib/consumable-mock";
+import type { EquipmentEntry } from "@/types/consumable";
 
 interface EquipmentListSectionProps {
   equipments: EquipmentEntry[];
-  onTogglePrepared: (id: string) => void;
+  onTogglePrepared: (id: number) => Promise<boolean>;
   onEdit: (equipment: EquipmentEntry) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: number) => Promise<boolean>;
 }
 
 type StatusFilter = "all" | "unprepared" | "prepared";
@@ -25,7 +25,8 @@ export function EquipmentListSection({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const preparedCount = equipments.filter((e) => e.prepared).length;
 
@@ -45,6 +46,14 @@ export function EquipmentListSection({
     (safePage - 1) * PAGE_SIZE,
     safePage * PAGE_SIZE
   );
+
+  const handleDelete = async (id: number) => {
+    if (deletingId !== null) return;
+    setDeletingId(id);
+    await onDelete(id);
+    setDeletingId(null);
+    setConfirmDeleteId(null);
+  };
 
   return (
     <section aria-label="Daftar perlengkapan alat masak" className="space-y-4">
@@ -135,7 +144,7 @@ export function EquipmentListSection({
                     type="button"
                     role="checkbox"
                     aria-checked={item.prepared}
-                    onClick={() => onTogglePrepared(item.id)}
+                    onClick={() => void onTogglePrepared(item.id)}
                     className="flex items-center gap-3 min-w-0 flex-1 text-left group cursor-pointer"
                   >
                     <span
@@ -180,11 +189,9 @@ export function EquipmentListSection({
                       <>
                         <button
                           type="button"
-                          onClick={() => {
-                            onDelete(item.id);
-                            setConfirmDeleteId(null);
-                          }}
-                          className="min-h-[34px] px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                          disabled={deletingId === item.id}
+                          onClick={() => void handleDelete(item.id)}
+                          className="min-h-[34px] px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                         >
                           Hapus
                         </button>

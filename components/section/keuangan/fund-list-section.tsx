@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { Calendar, Pencil, Trash2 } from "lucide-react";
 import { formatIsoDate, formatRupiah } from "@/lib/format";
-import type { FundEntry } from "@/lib/finance-mock";
-import type { CategoryItem } from "@/lib/master-data-mock";
+import type { FundEntry } from "@/types/finance";
+import type { CategoryItem } from "@/types/master-data";
 
 interface FundListSectionProps {
   funds: FundEntry[];
   categories: CategoryItem[];
   onEdit: (fund: FundEntry) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: number) => Promise<boolean>;
 }
 
 export function FundListSection({
@@ -19,8 +19,11 @@ export function FundListSection({
   onEdit,
   onDelete,
 }: FundListSectionProps) {
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | "all">(
+    "all"
+  );
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const sortedFunds = [...funds].sort((a, b) =>
     b.receivedAt.localeCompare(a.receivedAt)
@@ -39,6 +42,14 @@ export function FundListSection({
   }));
 
   const filteredTotal = filteredFunds.reduce((sum, f) => sum + f.amount, 0);
+
+  const handleDelete = async (id: number) => {
+    if (deletingId !== null) return;
+    setDeletingId(id);
+    await onDelete(id);
+    setDeletingId(null);
+    setConfirmDeleteId(null);
+  };
 
   return (
     <section aria-label="Daftar pemasukan" className="space-y-4">
@@ -138,11 +149,9 @@ export function FundListSection({
                         <>
                           <button
                             type="button"
-                            onClick={() => {
-                              onDelete(fund.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                            disabled={deletingId === fund.id}
+                            onClick={() => void handleDelete(fund.id)}
+                            className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                           >
                             Hapus
                           </button>

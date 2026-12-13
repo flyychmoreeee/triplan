@@ -1,6 +1,6 @@
 import { formatDateRange } from "./format";
-import type { TripInfo } from "./master-data-mock";
-import type { RundownEntry } from "./rundown-mock";
+import type { TripInfo } from "@/types/master-data";
+import type { RundownEntry } from "@/types/rundown";
 import { groupRundownByDay } from "./rundown-utils";
 
 function slugifyFileName(text: string): string {
@@ -45,11 +45,14 @@ export async function downloadRundownPdf(
   doc.setFontSize(10);
   doc.setTextColor(95, 95, 105);
 
-  const dateRange = formatDateRange(
-    parseIsoDate(trip.startDate),
-    parseIsoDate(trip.endDate)
-  );
-  doc.text(`${trip.villaName}  |  ${dateRange}`, marginX, cursorY);
+  const dateRange =
+    trip.startDate && trip.endDate
+      ? formatDateRange(parseIsoDate(trip.startDate), parseIsoDate(trip.endDate))
+      : "";
+  const subtitle = dateRange
+    ? `${trip.villaName}  |  ${dateRange}`
+    : trip.villaName;
+  doc.text(subtitle, marginX, cursorY);
 
   if (trip.address) {
     cursorY += 5;

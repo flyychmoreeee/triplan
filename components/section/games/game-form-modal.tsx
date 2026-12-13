@@ -1,23 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Modal, SearchableSelect } from "@/components/ui";
-import {
-  detectLinkPlatform,
-  getPlatformLabel,
-  type GameEntry,
-  type GameItemPivot,
-  type GameLink,
-} from "@/lib/games-mock";
-import type { GamePropItem } from "@/lib/master-data-mock";
+import { detectLinkPlatform, getPlatformLabel } from "@/lib/games-utils";
+import type {
+  GameEntry,
+  GameInput,
+  GameItemPivot,
+  GameLinkPlatform,
+} from "@/types/games";
+import type { GamePropItem } from "@/types/master-data";
 
-export interface GameFormValues {
-  name: string;
-  description: string;
-  durationMinutes: number;
-  links: GameLink[];
-  items: GameItemPivot[];
+interface DraftLink {
+  key: string;
+  url: string;
+  platform: GameLinkPlatform;
 }
 
 interface GameFormModalProps {
@@ -25,7 +24,7 @@ interface GameFormModalProps {
   onClose: () => void;
   masterItems: GamePropItem[];
   editingGame: GameEntry | null;
-  onSubmit: (values: GameFormValues) => void;
+  onSubmit: (values: GameInput) => Promise<boolean>;
 }
 
 const INPUT_CLASS =
@@ -41,9 +40,10 @@ export function GameFormModal({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [durationInput, setDurationInput] = useState("30");
+  const [submitting, setSubmitting] = useState(false);
 
   // Links state
-  const [links, setLinks] = useState<GameLink[]>([]);
+  const [links, setLinks] = useState<DraftLink[]>([]);
   const [linkUrlInput, setLinkUrlInput] = useState("");
 
   // Items pivot state
@@ -54,9 +54,9 @@ export function GameFormModal({
   const itemOptions = useMemo(
     () =>
       masterItems.map((item) => ({
-        value: item.id,
+        value: String(item.id),
         label: item.name,
-        hint: item.unit,
+        hint: item.unitName,
       })),
     [masterItems]
   );
@@ -68,7 +68,13 @@ export function GameFormModal({
       setName(editingGame.name);
       setDescription(editingGame.description);
       setDurationInput(String(editingGame.durationMinutes));
-      setLinks(editingGame.links);
+      setLinks(
+        editingGame.links.map((l) => ({
+          key: `link-${l.id}`,
+          url: l.url,
+          platform: l.platform,
+        }))
+      );
       setSelectedItems(editingGame.items);
     } else {
       setName("");
@@ -79,7 +85,7 @@ export function GameFormModal({
     }
 
     setLinkUrlInput("");
-    setPickerItemId(masterItems[0]?.id ?? "");
+    setPickerItemId(masterItems[0] ? String(masterItems[0].id) : "");
     setPickerQty("1");
   }, [open, editingGame, masterItems]);
 
@@ -93,7 +99,7 @@ export function GameFormModal({
     setLinks((prev) => [
       ...prev,
       {
-        id: `gl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        key: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         url: normalized,
         platform: detectLinkPlatform(normalized),
       },
@@ -102,7 +108,8 @@ export function GameFormModal({
   };
 
   const handleAddItem = () => {
-    const masterItem = masterItems.find((i) => i.id === pickerItemId);
+    const parsedId = Number(pickerItemId);
+    const masterItem = masterItems.find((i) => i.id === parsedId);
     const qty = Math.max(1, Math.floor(Number(pickerQty) || 1));
     if (!masterItem) return;
 
@@ -120,7 +127,7 @@ export function GameFormModal({
         {
           itemId: masterItem.id,
           itemName: masterItem.name,
-          unit: masterItem.unit,
+          unit: masterItem.unitName,
           quantity: qty,
           prepared: false,
         },
@@ -129,7 +136,7 @@ export function GameFormModal({
     setPickerQty("1");
   };
 
-  const updateItemQty = (itemId: string, delta: number) => {
+  const updateItemQty = (itemId: number, delta: number) => {
     setSelectedItems((prev) =>
       prev
         .map((item) =>
@@ -141,19 +148,35 @@ export function GameFormModal({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const durationMinutes = Math.max(1, Math.floor(Number(durationInput) || 0));
-    if (!name.trim() || !description.trim() || durationMinutes <= 0) return;
+    if (
+      !name.trim() ||
+      !description.trim() ||
+      durationMinutes <= 0 ||
+      submitting
+    ) {
+      return;
+    }
 
-    onSubmit({
+    setSubmitting(true);
+    const ok = await onSubmit({
       name: name.trim(),
       description: description.trim(),
       durationMinutes,
-      links,
-      items: selectedItems,
+      links: links.map((l) => ({ url: l.url, platform: l.platform })),
+      items: selectedItems.map((i) => ({
+        itemId: i.itemId,
+        quantity: i.quantity,
+        prepared: i.prepared,
+      })),
     });
-    onClose();
+    setSubmitting(false);
+
+    if (ok) {
+      onClose();
+    }
   };
 
   return (
@@ -175,9 +198,14 @@ export function GameFormModal({
           <button
             type="submit"
             form="game-form"
-            className="min-h-[42px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+            disabled={submitting}
+            className="min-h-[42px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            {editingGame ? "Simpan Perubahan" : "Simpan Game"}
+            {submitting
+              ? "Menyimpan..."
+              : editingGame
+                ? "Simpan Perubahan"
+                : "Simpan Game"}
           </button>
         </div>
       }
@@ -278,7 +306,7 @@ export function GameFormModal({
             <ul className="space-y-1.5 pt-1">
               {links.map((link) => (
                 <li
-                  key={link.id}
+                  key={link.key}
                   className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800 text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
@@ -292,7 +320,7 @@ export function GameFormModal({
                   <button
                     type="button"
                     onClick={() =>
-                      setLinks((prev) => prev.filter((l) => l.id !== link.id))
+                      setLinks((prev) => prev.filter((l) => l.key !== link.key))
                     }
                     aria-label="Hapus link"
                     className="text-zinc-400 hover:text-red-600 dark:hover:text-red-400 shrink-0 cursor-pointer"
@@ -311,34 +339,48 @@ export function GameFormModal({
             Barang yang Dibutuhkan
           </span>
 
-          <div className="grid grid-cols-12 gap-2">
-            <SearchableSelect
-              value={pickerItemId}
-              onChange={setPickerItemId}
-              options={itemOptions}
-              placeholder="Pilih barang..."
-              searchPlaceholder="Cari barang..."
-              ariaLabel="Pilih barang"
-              className="col-span-7"
-            />
-            <input
-              type="number"
-              min="1"
-              value={pickerQty}
-              onChange={(e) => setPickerQty(e.target.value)}
-              aria-label="Jumlah barang"
-              placeholder="Jml"
-              className={`${INPUT_CLASS} col-span-3 tabular-nums`}
-            />
-            <button
-              type="button"
-              onClick={handleAddItem}
-              aria-label="Tambahkan barang"
-              className="col-span-2 inline-flex items-center justify-center min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" strokeWidth={2} />
-            </button>
-          </div>
+          {masterItems.length === 0 ? (
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Belum ada master Barang Games.{" "}
+              <Link
+                href="/pengaturan"
+                onClick={onClose}
+                className="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-2"
+              >
+                Tambah di Pengaturan
+              </Link>{" "}
+              jika game membutuhkan perlengkapan.
+            </p>
+          ) : (
+            <div className="grid grid-cols-12 gap-2">
+              <SearchableSelect
+                value={pickerItemId}
+                onChange={setPickerItemId}
+                options={itemOptions}
+                placeholder="Pilih barang..."
+                searchPlaceholder="Cari barang..."
+                ariaLabel="Pilih barang"
+                className="col-span-7"
+              />
+              <input
+                type="number"
+                min="1"
+                value={pickerQty}
+                onChange={(e) => setPickerQty(e.target.value)}
+                aria-label="Jumlah barang"
+                placeholder="Jml"
+                className={`${INPUT_CLASS} col-span-3 tabular-nums`}
+              />
+              <button
+                type="button"
+                onClick={handleAddItem}
+                aria-label="Tambahkan barang"
+                className="col-span-2 inline-flex items-center justify-center min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" strokeWidth={2} />
+              </button>
+            </div>
+          )}
 
           {selectedItems.length > 0 && (
             <ul className="space-y-1.5 pt-1">

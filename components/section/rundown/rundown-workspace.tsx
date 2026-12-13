@@ -1,29 +1,46 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Download, Plus } from "lucide-react";
-import type { RundownEntry, RundownPageData } from "@/lib/rundown-mock";
+import { AlertCircle, AlertTriangle, Download, Plus, X } from "lucide-react";
+import { useRundown } from "@/hooks";
 import { downloadRundownPdf } from "@/lib/rundown-pdf";
 import {
   findConflictingRundownIds,
   groupRundownByDay,
 } from "@/lib/rundown-utils";
+import type {
+  RundownBundle,
+  RundownEntry,
+  RundownInput,
+} from "@/types/rundown";
 import { RundownDaySection } from "./rundown-day-section";
-import {
-  RundownFormModal,
-  type RundownFormValues,
-} from "./rundown-form-modal";
+import { RundownFormModal } from "./rundown-form-modal";
 
 interface RundownWorkspaceProps {
-  initialData: RundownPageData;
+  initialData: RundownBundle;
 }
 
-function createTempId(): string {
-  return `r-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
-  const [items, setItems] = useState<RundownEntry[]>(initialData.items);
+  const {
+    trip,
+    items,
+    members,
+    games,
+    error,
+    clearError,
+    addItem,
+    updateItem,
+    deleteItem,
+  } = useRundown(initialData);
+
   const [selectedDate, setSelectedDate] = useState<string>("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RundownEntry | null>(null);
@@ -38,46 +55,26 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
       : dayGroups.filter((group) => group.date === selectedDate);
 
   const defaultFormDate =
-    selectedDate !== "all" ? selectedDate : initialData.trip.startDate;
+    selectedDate !== "all"
+      ? selectedDate
+      : trip.startDate || getTodayIso();
 
   const openAddModal = () => {
     setEditingItem(null);
     setModalOpen(true);
   };
 
-  const handleSave = (values: RundownFormValues) => {
-    const picName = values.picId
-      ? initialData.members.find((m) => m.id === values.picId)?.name
-      : undefined;
-    const gameName = values.gameId
-      ? initialData.games.find((g) => g.id === values.gameId)?.name
-      : undefined;
-
+  const handleSave = async (values: RundownInput): Promise<boolean> => {
     if (editingItem) {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === editingItem.id
-            ? { ...item, ...values, picName, gameName }
-            : item
-        )
-      );
-    } else {
-      setItems((prev) => [
-        ...prev,
-        {
-          id: createTempId(),
-          ...values,
-          picName,
-          gameName,
-        },
-      ]);
+      return updateItem(editingItem.id, values);
     }
+    return addItem(values);
   };
 
   const handleDownloadPdf = async () => {
     setIsExporting(true);
     try {
-      await downloadRundownPdf(initialData.trip, items);
+      await downloadRundownPdf(trip, items);
     } finally {
       setIsExporting(false);
     }
@@ -92,8 +89,7 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
             Rundown Acara
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-            {initialData.trip.villaName} · {dayGroups.length} hari ·{" "}
-            {items.length} kegiatan
+            {trip.villaName} · {dayGroups.length} hari · {items.length} kegiatan
           </p>
         </div>
 
@@ -118,6 +114,26 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
           </button>
         </div>
       </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200/80 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.8} />
+            <p className="leading-relaxed">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={clearError}
+            aria-label="Tutup pesan galat"
+            className="p-0.5 rounded-md hover:bg-red-100 dark:hover:bg-red-500/20 shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Peringatan jadwal bentrok */}
       {conflictIds.size > 0 && (
@@ -188,9 +204,7 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
                 setEditingItem(item);
                 setModalOpen(true);
               }}
-              onDelete={(id) =>
-                setItems((prev) => prev.filter((item) => item.id !== id))
-              }
+              onDelete={deleteItem}
             />
           ))}
         </div>
@@ -210,8 +224,8 @@ export function RundownWorkspace({ initialData }: RundownWorkspaceProps) {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         defaultDate={defaultFormDate}
-        members={initialData.members}
-        games={initialData.games}
+        members={members}
+        games={games}
         editingItem={editingItem}
         onSubmit={handleSave}
       />

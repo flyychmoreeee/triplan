@@ -1,11 +1,11 @@
 "use client";
 
 import { CheckCircle2, Circle, Package } from "lucide-react";
-import type { AggregatedGameItem } from "@/lib/games-mock";
+import type { AggregatedGameItem } from "@/types/games";
 
 interface ItemRecapSectionProps {
   recapItems: AggregatedGameItem[];
-  onToggleItemPrepared: (gameId: string, itemId: string) => void;
+  onToggleItemPrepared: (gameId: number, itemId: number) => Promise<boolean>;
 }
 
 export function ItemRecapSection({
@@ -67,7 +67,9 @@ export function ItemRecapSection({
                 <button
                   key={`${usage.gameId}-${item.itemId}`}
                   type="button"
-                  onClick={() => onToggleItemPrepared(usage.gameId, item.itemId)}
+                  onClick={() =>
+                    void onToggleItemPrepared(usage.gameId, item.itemId)
+                  }
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800 text-xs text-zinc-600 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer"
                 >
                   {usage.prepared ? (
@@ -81,7 +83,9 @@ export function ItemRecapSection({
                       strokeWidth={1.8}
                     />
                   )}
-                  <span className={usage.prepared ? "line-through opacity-60" : ""}>
+                  <span
+                    className={usage.prepared ? "line-through opacity-60" : ""}
+                  >
                     {usage.gameName}
                   </span>
                   <span className="font-semibold tabular-nums">

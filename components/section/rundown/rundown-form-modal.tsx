@@ -2,19 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DatePicker, Modal, SearchableSelect } from "@/components/ui";
-import type { MemberItem } from "@/lib/master-data-mock";
-import type { GameOption, RundownEntry } from "@/lib/rundown-mock";
-
-export interface RundownFormValues {
-  date: string;
-  startTime: string;
-  endTime?: string;
-  activity: string;
-  location?: string;
-  picId?: string;
-  gameId?: string;
-  note?: string;
-}
+import type { MemberItem } from "@/types/master-data";
+import type {
+  GameOption,
+  RundownEntry,
+  RundownInput,
+} from "@/types/rundown";
 
 interface RundownFormModalProps {
   open: boolean;
@@ -23,7 +16,7 @@ interface RundownFormModalProps {
   members: MemberItem[];
   games: GameOption[];
   editingItem: RundownEntry | null;
-  onSubmit: (values: RundownFormValues) => void;
+  onSubmit: (values: RundownInput) => Promise<boolean>;
 }
 
 const INPUT_CLASS =
@@ -46,13 +39,14 @@ export function RundownFormModal({
   const [picId, setPicId] = useState("");
   const [gameId, setGameId] = useState("");
   const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const memberOptions = useMemo(
-    () => members.map((m) => ({ value: m.id, label: m.name })),
+    () => members.map((m) => ({ value: String(m.id), label: m.name })),
     [members]
   );
   const gameOptions = useMemo(
-    () => games.map((g) => ({ value: g.id, label: g.name })),
+    () => games.map((g) => ({ value: String(g.id), label: g.name })),
     [games]
   );
 
@@ -65,8 +59,8 @@ export function RundownFormModal({
       setEndTime(editingItem.endTime ?? "");
       setActivity(editingItem.activity);
       setLocation(editingItem.location ?? "");
-      setPicId(editingItem.picId ?? "");
-      setGameId(editingItem.gameId ?? "");
+      setPicId(editingItem.picId ? String(editingItem.picId) : "");
+      setGameId(editingItem.gameId ? String(editingItem.gameId) : "");
       setNote(editingItem.note ?? "");
     } else {
       setDate(defaultDate);
@@ -80,21 +74,26 @@ export function RundownFormModal({
     }
   }, [open, editingItem, defaultDate]);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!date || !startTime || !activity.trim()) return;
+    if (!date || !startTime || !activity.trim() || submitting) return;
 
-    onSubmit({
+    setSubmitting(true);
+    const ok = await onSubmit({
       date,
       startTime,
-      endTime: endTime || undefined,
+      endTime: endTime || null,
       activity: activity.trim(),
-      location: location.trim() || undefined,
-      picId: picId || undefined,
-      gameId: gameId || undefined,
-      note: note.trim() || undefined,
+      location: location.trim() || null,
+      picId: picId ? Number(picId) : null,
+      gameId: gameId ? Number(gameId) : null,
+      note: note.trim() || null,
     });
-    onClose();
+    setSubmitting(false);
+
+    if (ok) {
+      onClose();
+    }
   };
 
   return (
@@ -115,9 +114,14 @@ export function RundownFormModal({
           <button
             type="submit"
             form="rundown-form"
-            className="min-h-[42px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+            disabled={submitting}
+            className="min-h-[42px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            {editingItem ? "Simpan Perubahan" : "Simpan Kegiatan"}
+            {submitting
+              ? "Menyimpan..."
+              : editingItem
+                ? "Simpan Perubahan"
+                : "Simpan Kegiatan"}
           </button>
         </div>
       }

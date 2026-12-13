@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { Pagination } from "@/components/ui";
-import type { MemberItem } from "@/lib/master-data-mock";
+import type { MemberItem } from "@/types/master-data";
 
 interface MembersSectionProps {
   members: MemberItem[];
-  onAdd: (name: string) => void;
-  onUpdate: (id: string, name: string) => void;
-  onToggleMeetingPoint: (id: string) => void;
-  onDelete: (id: string) => void;
+  onAdd: (name: string) => Promise<boolean>;
+  onUpdate: (id: number, name: string) => Promise<boolean>;
+  onToggleMeetingPoint: (id: number) => Promise<boolean>;
+  onDelete: (id: number) => Promise<boolean>;
 }
 
 const PAGE_SIZE = 5;
@@ -27,12 +27,13 @@ export function MembersSection({
 }: MembersSectionProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
 
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const presentCount = members.filter((m) => m.atMeetingPoint).length;
 
@@ -46,12 +47,16 @@ export function MembersSection({
     safePage * PAGE_SIZE
   );
 
-  const handleAddSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!newName.trim()) return;
-    onAdd(newName.trim());
-    setNewName("");
-    setIsAdding(false);
+    if (!newName.trim() || submitting) return;
+    setSubmitting(true);
+    const ok = await onAdd(newName.trim());
+    setSubmitting(false);
+    if (ok) {
+      setNewName("");
+      setIsAdding(false);
+    }
   };
 
   const startEdit = (member: MemberItem) => {
@@ -60,11 +65,23 @@ export function MembersSection({
     setEditName(member.name);
   };
 
-  const handleEditSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleEditSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!editingId || !editName.trim()) return;
-    onUpdate(editingId, editName.trim());
-    setEditingId(null);
+    if (editingId === null || !editName.trim() || submitting) return;
+    setSubmitting(true);
+    const ok = await onUpdate(editingId, editName.trim());
+    setSubmitting(false);
+    if (ok) {
+      setEditingId(null);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (submitting) return;
+    setSubmitting(true);
+    await onDelete(id);
+    setSubmitting(false);
+    setConfirmDeleteId(null);
   };
 
   return (
@@ -129,7 +146,8 @@ export function MembersSection({
           />
           <button
             type="submit"
-            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shrink-0 cursor-pointer"
+            disabled={submitting}
+            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
           >
             Simpan
           </button>
@@ -197,7 +215,8 @@ export function MembersSection({
                     />
                     <button
                       type="submit"
-                      className="min-h-[40px] px-3.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium shrink-0 cursor-pointer"
+                      disabled={submitting}
+                      className="min-h-[40px] px-3.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium disabled:opacity-50 shrink-0 cursor-pointer"
                     >
                       Simpan
                     </button>
@@ -223,7 +242,7 @@ export function MembersSection({
                   type="button"
                   role="checkbox"
                   aria-checked={member.atMeetingPoint}
-                  onClick={() => onToggleMeetingPoint(member.id)}
+                  onClick={() => void onToggleMeetingPoint(member.id)}
                   className="flex items-center gap-3 min-w-0 flex-1 text-left group cursor-pointer"
                 >
                   <span
@@ -268,11 +287,9 @@ export function MembersSection({
                     <>
                       <button
                         type="button"
-                        onClick={() => {
-                          onDelete(member.id);
-                          setConfirmDeleteId(null);
-                        }}
-                        className="min-h-[36px] px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                        disabled={submitting}
+                        onClick={() => void handleDelete(member.id)}
+                        className="min-h-[36px] px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                       >
                         Hapus
                       </button>

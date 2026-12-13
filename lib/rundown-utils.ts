@@ -1,4 +1,4 @@
-import type { RundownEntry } from "./rundown-mock";
+import type { RundownEntry } from "@/types/rundown";
 
 export interface RundownDayGroup {
   date: string;
@@ -72,8 +72,8 @@ function toMinutes(time: string): number {
  */
 export function findConflictingRundownIds(
   items: RundownEntry[]
-): Set<string> {
-  const conflicts = new Set<string>();
+): Set<number> {
+  const conflicts = new Set<number>();
   const groups = groupRundownByDay(items);
 
   for (const group of groups) {

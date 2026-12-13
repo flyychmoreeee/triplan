@@ -14,17 +14,14 @@ import {
   Trash2,
   Video,
 } from "lucide-react";
-import {
-  getPlatformLabel,
-  type GameEntry,
-  type GameLinkPlatform,
-} from "@/lib/games-mock";
+import { getPlatformLabel } from "@/lib/games-utils";
+import type { GameEntry, GameLinkPlatform } from "@/types/games";
 
 interface GameListSectionProps {
   games: GameEntry[];
-  onToggleItemPrepared: (gameId: string, itemId: string) => void;
+  onToggleItemPrepared: (gameId: number, itemId: number) => Promise<boolean>;
   onEdit: (game: GameEntry) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: number) => Promise<boolean>;
 }
 
 function PlatformIcon({ platform }: { platform: GameLinkPlatform }) {
@@ -46,7 +43,16 @@ export function GameListSection({
   onEdit,
   onDelete,
 }: GameListSectionProps) {
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const handleDelete = async (id: number) => {
+    if (deletingId !== null) return;
+    setDeletingId(id);
+    await onDelete(id);
+    setDeletingId(null);
+    setConfirmDeleteId(null);
+  };
 
   if (games.length === 0) {
     return (
@@ -91,11 +97,9 @@ export function GameListSection({
                   <>
                     <button
                       type="button"
-                      onClick={() => {
-                        onDelete(game.id);
-                        setConfirmDeleteId(null);
-                      }}
-                      className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                      disabled={deletingId === game.id}
+                      onClick={() => void handleDelete(game.id)}
+                      className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                     >
                       Hapus
                     </button>
@@ -171,7 +175,7 @@ export function GameListSection({
                         role="checkbox"
                         aria-checked={item.prepared}
                         onClick={() =>
-                          onToggleItemPrepared(game.id, item.itemId)
+                          void onToggleItemPrepared(game.id, item.itemId)
                         }
                         className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-50/70 dark:bg-zinc-950/50 border border-zinc-200/60 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer text-left"
                       >

@@ -1,5 +1,5 @@
 import { formatRupiah } from "@/lib/format";
-import type { CategoryBreakdownItem } from "@/lib/dashboard-mock";
+import type { CategoryBreakdownItem } from "@/types/dashboard";
 
 interface FinanceBreakdownSectionProps {
   incomeBySource: CategoryBreakdownItem[];

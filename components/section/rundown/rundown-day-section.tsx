@@ -10,14 +10,14 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import type { RundownEntry } from "@/lib/rundown-mock";
 import type { RundownDayGroup } from "@/lib/rundown-utils";
+import type { RundownEntry } from "@/types/rundown";
 
 interface RundownDaySectionProps {
   group: RundownDayGroup;
-  conflictIds: Set<string>;
+  conflictIds: Set<number>;
   onEdit: (item: RundownEntry) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: number) => Promise<boolean>;
 }
 
 export function RundownDaySection({
@@ -26,7 +26,16 @@ export function RundownDaySection({
   onEdit,
   onDelete,
 }: RundownDaySectionProps) {
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const handleDelete = async (id: number) => {
+    if (deletingId !== null) return;
+    setDeletingId(id);
+    await onDelete(id);
+    setDeletingId(null);
+    setConfirmDeleteId(null);
+  };
 
   return (
     <section aria-label={group.heading} className="space-y-2.5">
@@ -69,11 +78,9 @@ export function RundownDaySection({
                     <>
                       <button
                         type="button"
-                        onClick={() => {
-                          onDelete(item.id);
-                          setConfirmDeleteId(null);
-                        }}
-                        className="min-h-[30px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium cursor-pointer"
+                        disabled={deletingId === item.id}
+                        onClick={() => void handleDelete(item.id)}
+                        className="min-h-[30px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
                       >
                         Hapus
                       </button>
@@ -156,11 +163,9 @@ export function RundownDaySection({
                   <>
                     <button
                       type="button"
-                      onClick={() => {
-                        onDelete(item.id);
-                        setConfirmDeleteId(null);
-                      }}
-                      className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                      disabled={deletingId === item.id}
+                      onClick={() => void handleDelete(item.id)}
+                      className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                     >
                       Hapus
                     </button>

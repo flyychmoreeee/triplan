@@ -1,29 +1,33 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
-import {
-  aggregateGameItems,
-  type GameEntry,
-  type GamesPageData,
-} from "@/lib/games-mock";
-import { GameFormModal, type GameFormValues } from "./game-form-modal";
+import { AlertCircle, Plus, X } from "lucide-react";
+import { useGames } from "@/hooks";
+import { aggregateGameItems } from "@/lib/games-utils";
+import type { GameEntry, GameInput, GamesBundle } from "@/types/games";
+import { GameFormModal } from "./game-form-modal";
 import { GameListSection } from "./game-list-section";
 import { ItemRecapSection } from "./item-recap-section";
 
 interface GamesWorkspaceProps {
-  initialData: GamesPageData;
+  initialData: GamesBundle;
 }
 
 type GamesTab = "games" | "rekap";
 
-function createTempId(): string {
-  return `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-}
-
 export function GamesWorkspace({ initialData }: GamesWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<GamesTab>("games");
-  const [games, setGames] = useState<GameEntry[]>(initialData.games);
+  const {
+    games,
+    masterItems,
+    error,
+    clearError,
+    addGame,
+    updateGame,
+    toggleItemPrepared,
+    deleteGame,
+  } = useGames(initialData);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editingGame, setEditingGame] = useState<GameEntry | null>(null);
 
@@ -35,52 +39,11 @@ export function GamesWorkspace({ initialData }: GamesWorkspaceProps) {
     setModalOpen(true);
   };
 
-  const handleSave = (values: GameFormValues) => {
+  const handleSave = async (values: GameInput): Promise<boolean> => {
     if (editingGame) {
-      setGames((prev) =>
-        prev.map((g) =>
-          g.id === editingGame.id
-            ? {
-                ...g,
-                name: values.name,
-                description: values.description,
-                durationMinutes: values.durationMinutes,
-                links: values.links,
-                items: values.items,
-              }
-            : g
-        )
-      );
-    } else {
-      setGames((prev) => [
-        {
-          id: createTempId(),
-          name: values.name,
-          description: values.description,
-          durationMinutes: values.durationMinutes,
-          links: values.links,
-          items: values.items,
-        },
-        ...prev,
-      ]);
+      return updateGame(editingGame.id, values);
     }
-  };
-
-  const handleToggleItemPrepared = (gameId: string, itemId: string) => {
-    setGames((prev) =>
-      prev.map((game) =>
-        game.id === gameId
-          ? {
-              ...game,
-              items: game.items.map((item) =>
-                item.itemId === itemId
-                  ? { ...item, prepared: !item.prepared }
-                  : item
-              ),
-            }
-          : game
-      )
-    );
+    return addGame(values);
   };
 
   return (
@@ -105,6 +68,26 @@ export function GamesWorkspace({ initialData }: GamesWorkspaceProps) {
           <span>Tambah Game</span>
         </button>
       </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200/80 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.8} />
+            <p className="leading-relaxed">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={clearError}
+            aria-label="Tutup pesan galat"
+            className="p-0.5 rounded-md hover:bg-red-100 dark:hover:bg-red-500/20 shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Tab Switcher: Daftar Games / Rekap Barang */}
       <div
@@ -144,19 +127,17 @@ export function GamesWorkspace({ initialData }: GamesWorkspaceProps) {
       {activeTab === "games" ? (
         <GameListSection
           games={games}
-          onToggleItemPrepared={handleToggleItemPrepared}
+          onToggleItemPrepared={toggleItemPrepared}
           onEdit={(game) => {
             setEditingGame(game);
             setModalOpen(true);
           }}
-          onDelete={(id) =>
-            setGames((prev) => prev.filter((item) => item.id !== id))
-          }
+          onDelete={deleteGame}
         />
       ) : (
         <ItemRecapSection
           recapItems={recapItems}
-          onToggleItemPrepared={handleToggleItemPrepared}
+          onToggleItemPrepared={toggleItemPrepared}
         />
       )}
 
@@ -173,7 +154,7 @@ export function GamesWorkspace({ initialData }: GamesWorkspaceProps) {
       <GameFormModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        masterItems={initialData.masterItems}
+        masterItems={masterItems}
         editingGame={editingGame}
         onSubmit={handleSave}
       />

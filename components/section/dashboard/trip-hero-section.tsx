@@ -1,15 +1,28 @@
 import Link from "next/link";
 import { Calendar, MapPin, SlidersHorizontal } from "lucide-react";
 import { formatDateRange } from "@/lib/format";
-import type { TripSummary } from "@/lib/dashboard-mock";
+import type { TripSummary } from "@/types/dashboard";
 import { TripCountdownBadge } from "./trip-countdown-badge";
 
 interface TripHeroSectionProps {
   trip: TripSummary;
 }
 
+function parseIsoDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
 export function TripHeroSection({ trip }: TripHeroSectionProps) {
-  const dateRange = formatDateRange(trip.startDate, trip.endDate);
+  const hasDates = Boolean(trip.startDate && trip.endDate);
+  const dateRange =
+    trip.startDate && trip.endDate
+      ? formatDateRange(parseIsoDate(trip.startDate), parseIsoDate(trip.endDate))
+      : "Tanggal belum diatur";
+
+  const locationText = trip.address
+    ? `${trip.villaName} · ${trip.address}`
+    : trip.villaName;
 
   return (
     <section
@@ -18,10 +31,16 @@ export function TripHeroSection({ trip }: TripHeroSectionProps) {
     >
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div className="space-y-2">
-          <TripCountdownBadge
-            startDateIso={trip.startDate.toISOString()}
-            endDateIso={trip.endDate.toISOString()}
-          />
+          {hasDates && trip.startDate && trip.endDate ? (
+            <TripCountdownBadge
+              startDateIso={trip.startDate}
+              endDateIso={trip.endDate}
+            />
+          ) : (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+              Info liburan belum diatur
+            </span>
+          )}
 
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             {trip.name}
@@ -33,9 +52,7 @@ export function TripHeroSection({ trip }: TripHeroSectionProps) {
                 className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0"
                 strokeWidth={1.8}
               />
-              <span>
-                {trip.villaName} · {trip.address}
-              </span>
+              <span>{locationText}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Calendar

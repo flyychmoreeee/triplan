@@ -3,31 +3,52 @@
 import { useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import { DatePicker } from "@/components/ui";
-import type { TripInfo } from "@/lib/master-data-mock";
+import type { SaveTripInput, TripInfo } from "@/types/master-data";
 
 interface TripInfoSectionProps {
   trip: TripInfo;
-  onSave: (next: TripInfo) => void;
+  onSave: (next: SaveTripInput) => Promise<boolean>;
 }
 
 const INPUT_CLASS =
   "w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-50/70 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 dark:focus:ring-zinc-100/15 focus:border-zinc-400 dark:focus:border-zinc-600 transition-colors";
 
 export function TripInfoSection({ trip, onSave }: TripInfoSectionProps) {
-  const [form, setForm] = useState<TripInfo>(trip);
+  const [form, setForm] = useState<SaveTripInput>({
+    name: trip.name,
+    villaName: trip.villaName,
+    address: trip.address,
+    startDate: trip.startDate,
+    endDate: trip.endDate,
+  });
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.villaName.trim()) return;
-    onSave({
-      ...form,
+    if (
+      !form.name.trim() ||
+      !form.villaName.trim() ||
+      !form.startDate ||
+      !form.endDate
+    ) {
+      return;
+    }
+
+    setSaving(true);
+    const ok = await onSave({
       name: form.name.trim(),
       villaName: form.villaName.trim(),
       address: form.address.trim(),
+      startDate: form.startDate,
+      endDate: form.endDate,
     });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setSaving(false);
+
+    if (ok) {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    }
   };
 
   return (
@@ -156,9 +177,10 @@ export function TripInfoSection({ trip, onSave }: TripInfoSectionProps) {
           )}
           <button
             type="submit"
-            className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+            disabled={saving}
+            className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            Simpan Info
+            {saving ? "Menyimpan..." : "Simpan Info"}
           </button>
         </div>
       </form>

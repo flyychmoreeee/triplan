@@ -14,13 +14,13 @@ import {
   CONSUMABLE_TYPES,
   type ConsumableEntry,
   type ConsumableType,
-} from "@/lib/consumable-mock";
+} from "@/types/consumable";
 
 interface ConsumableListSectionProps {
   items: ConsumableEntry[];
-  onTogglePurchased: (id: string) => void;
+  onTogglePurchased: (id: number) => Promise<boolean>;
   onEdit: (item: ConsumableEntry) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: number) => Promise<boolean>;
 }
 
 type StatusFilter = "all" | "unpurchased" | "purchased";
@@ -35,7 +35,8 @@ export function ConsumableListSection({
     "all"
   );
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const filteredItems = items.filter((item) => {
     const matchesType = selectedType === "all" || item.type === selectedType;
@@ -56,6 +57,14 @@ export function ConsumableListSection({
     (sum, item) => sum + item.totalPrice,
     0
   );
+
+  const handleDelete = async (id: number) => {
+    if (deletingId !== null) return;
+    setDeletingId(id);
+    await onDelete(id);
+    setDeletingId(null);
+    setConfirmDeleteId(null);
+  };
 
   return (
     <section aria-label="Daftar konsumsi" className="space-y-4">
@@ -154,7 +163,7 @@ export function ConsumableListSection({
                       aria-label={`Tandai ${item.name} ${
                         item.purchased ? "belum dibeli" : "sudah dibeli"
                       }`}
-                      onClick={() => onTogglePurchased(item.id)}
+                      onClick={() => void onTogglePurchased(item.id)}
                       className="mt-0.5 shrink-0 text-zinc-300 hover:text-zinc-600 dark:text-zinc-600 dark:hover:text-zinc-300 transition-colors cursor-pointer"
                     >
                       {item.purchased ? (
@@ -188,7 +197,7 @@ export function ConsumableListSection({
                       </h3>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400 dark:text-zinc-500">
-                        {item.unitPrice !== undefined && item.unitPrice > 0 && (
+                        {item.unitPrice > 0 && (
                           <span className="tabular-nums">
                             {formatRupiah(item.unitPrice)} / {item.unit}
                           </span>
@@ -225,11 +234,9 @@ export function ConsumableListSection({
                         <>
                           <button
                             type="button"
-                            onClick={() => {
-                              onDelete(item.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                            disabled={deletingId === item.id}
+                            onClick={() => void handleDelete(item.id)}
+                            className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                           >
                             Hapus
                           </button>

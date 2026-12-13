@@ -1,25 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { DatePicker, Modal, SearchableSelect } from "@/components/ui";
 import { formatRupiahInput, parseRupiahInput } from "@/lib/format";
-import type { FundEntry } from "@/lib/finance-mock";
-import type { CategoryItem } from "@/lib/master-data-mock";
-
-export interface FundFormValues {
-  categoryId: string;
-  description: string;
-  amount: number;
-  receivedAt: string;
-  note?: string;
-}
+import type { FundEntry, FundInput } from "@/types/finance";
+import type { CategoryItem } from "@/types/master-data";
 
 interface FundFormModalProps {
   open: boolean;
   onClose: () => void;
   categories: CategoryItem[];
   editingFund: FundEntry | null;
-  onSubmit: (values: FundFormValues) => void;
+  onSubmit: (values: FundInput) => Promise<boolean>;
 }
 
 const INPUT_CLASS =
@@ -45,9 +38,10 @@ export function FundFormModal({
   const [amountInput, setAmountInput] = useState("");
   const [receivedAt, setReceivedAt] = useState("");
   const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const categoryOptions = useMemo(
-    () => categories.map((c) => ({ value: c.id, label: c.name })),
+    () => categories.map((c) => ({ value: String(c.id), label: c.name })),
     [categories]
   );
 
@@ -55,13 +49,13 @@ export function FundFormModal({
     if (!open) return;
 
     if (editingFund) {
-      setCategoryId(editingFund.categoryId);
+      setCategoryId(String(editingFund.categoryId));
       setDescription(editingFund.description);
       setAmountInput(formatRupiahInput(String(editingFund.amount)));
       setReceivedAt(editingFund.receivedAt);
       setNote(editingFund.note ?? "");
     } else {
-      setCategoryId(categories[0]?.id ?? "");
+      setCategoryId(categories[0] ? String(categories[0].id) : "");
       setDescription("");
       setAmountInput("");
       setReceivedAt(getTodayIso());
@@ -69,19 +63,33 @@ export function FundFormModal({
     }
   }, [open, editingFund, categories]);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const parsedCategoryId = Number(categoryId);
     const amount = parseRupiahInput(amountInput);
-    if (!categoryId || !description.trim() || amount <= 0 || !receivedAt) return;
+    if (
+      !parsedCategoryId ||
+      !description.trim() ||
+      amount <= 0 ||
+      !receivedAt ||
+      submitting
+    ) {
+      return;
+    }
 
-    onSubmit({
-      categoryId,
+    setSubmitting(true);
+    const ok = await onSubmit({
+      categoryId: parsedCategoryId,
       description: description.trim(),
       amount,
       receivedAt,
-      note: note.trim() || undefined,
+      note: note.trim() || null,
     });
-    onClose();
+    setSubmitting(false);
+
+    if (ok) {
+      onClose();
+    }
   };
 
   return (
@@ -102,108 +110,129 @@ export function FundFormModal({
           <button
             type="submit"
             form="fund-form"
-            className="min-h-[42px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+            disabled={submitting || categories.length === 0}
+            className="min-h-[42px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            {editingFund ? "Simpan Perubahan" : "Simpan Pemasukan"}
+            {submitting
+              ? "Menyimpan..."
+              : editingFund
+                ? "Simpan Perubahan"
+                : "Simpan Pemasukan"}
           </button>
         </div>
       }
     >
-      <form id="fund-form" onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label
-            htmlFor="fund-category"
-            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+      {categories.length === 0 ? (
+        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 space-y-2">
+          <p>
+            Belum ada <strong>Kategori Sumber Dana</strong>. Tambahkan minimal 1
+            kategori terlebih dahulu di Pengaturan.
+          </p>
+          <Link
+            href="/pengaturan"
+            onClick={onClose}
+            className="inline-flex items-center font-semibold underline underline-offset-2"
           >
-            Sumber Dana *
-          </label>
-          <SearchableSelect
-            id="fund-category"
-            value={categoryId}
-            onChange={setCategoryId}
-            options={categoryOptions}
-            placeholder="Pilih sumber dana"
-            searchPlaceholder="Cari sumber dana..."
-          />
+            Buka Pengaturan →
+          </Link>
         </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="fund-desc"
-            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Keterangan *
-          </label>
-          <input
-            id="fund-desc"
-            type="text"
-            required
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Contoh: Juara 1 lomba kebersihan kelas"
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      ) : (
+        <form id="fund-form" onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <label
-              htmlFor="fund-amount"
+              htmlFor="fund-category"
               className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
             >
-              Jumlah (Rupiah) *
+              Sumber Dana *
             </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
-                Rp
-              </span>
-              <input
-                id="fund-amount"
-                type="text"
-                inputMode="numeric"
-                required
-                value={amountInput}
-                onChange={(e) =>
-                  setAmountInput(formatRupiahInput(e.target.value))
-                }
-                placeholder="500.000"
-                className={`${INPUT_CLASS} pl-10 tabular-nums`}
+            <SearchableSelect
+              id="fund-category"
+              value={categoryId}
+              onChange={setCategoryId}
+              options={categoryOptions}
+              placeholder="Pilih sumber dana"
+              searchPlaceholder="Cari sumber dana..."
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="fund-desc"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Keterangan *
+            </label>
+            <input
+              id="fund-desc"
+              type="text"
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Contoh: Juara 1 lomba kebersihan kelas"
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="fund-amount"
+                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+              >
+                Jumlah (Rupiah) *
+              </label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
+                  Rp
+                </span>
+                <input
+                  id="fund-amount"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  value={amountInput}
+                  onChange={(e) =>
+                    setAmountInput(formatRupiahInput(e.target.value))
+                  }
+                  placeholder="500.000"
+                  className={`${INPUT_CLASS} pl-10 tabular-nums`}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="fund-date"
+                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+              >
+                Tanggal *
+              </label>
+              <DatePicker
+                id="fund-date"
+                value={receivedAt}
+                onChange={setReceivedAt}
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label
-              htmlFor="fund-date"
+              htmlFor="fund-note"
               className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
             >
-              Tanggal *
+              Catatan (opsional)
             </label>
-            <DatePicker
-              id="fund-date"
-              value={receivedAt}
-              onChange={setReceivedAt}
+            <textarea
+              id="fund-note"
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Contoh: Diterima dari wali kelas"
+              className={`${INPUT_CLASS} min-h-[76px] resize-none`}
             />
           </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="fund-note"
-            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Catatan (opsional)
-          </label>
-          <textarea
-            id="fund-note"
-            rows={2}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Contoh: Diterima dari wali kelas"
-            className={`${INPUT_CLASS} min-h-[76px] resize-none`}
-          />
-        </div>
-      </form>
+        </form>
+      )}
     </Modal>
   );
 }

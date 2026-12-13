@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, ChevronRight } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
-import type { FinanceSummary } from "@/lib/dashboard-mock";
+import type { FinanceSummary } from "@/types/dashboard";
 
 interface FinanceSummarySectionProps {
   finance: FinanceSummary;

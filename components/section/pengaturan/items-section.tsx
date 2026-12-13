@@ -3,14 +3,14 @@
 import { useMemo, useState } from "react";
 import { Package, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Pagination, SearchableSelect } from "@/components/ui";
-import type { GamePropItem, UnitItem } from "@/lib/master-data-mock";
+import type { GamePropItem, UnitItem } from "@/types/master-data";
 
 interface ItemsSectionProps {
   items: GamePropItem[];
   units: UnitItem[];
-  onAdd: (name: string, unit: string) => void;
-  onUpdate: (id: string, name: string, unit: string) => void;
-  onDelete: (id: string) => void;
+  onAdd: (name: string, unitId: number) => Promise<boolean>;
+  onUpdate: (id: number, name: string, unitId: number) => Promise<boolean>;
+  onDelete: (id: number) => Promise<boolean>;
 }
 
 const PAGE_SIZE = 5;
@@ -25,20 +25,21 @@ export function ItemsSection({
   onUpdate,
   onDelete,
 }: ItemsSectionProps) {
-  const defaultUnit = units[0]?.name ?? "pcs";
+  const defaultUnitId = units[0] ? String(units[0].id) : "";
   const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState("");
-  const [newUnit, setNewUnit] = useState<string>(defaultUnit);
+  const [newUnitId, setNewUnitId] = useState<string>(defaultUnitId);
+  const [submitting, setSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
 
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
-  const [editUnit, setEditUnit] = useState<string>(defaultUnit);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [editUnitId, setEditUnitId] = useState<string>(defaultUnitId);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const unitOptions = useMemo(
-    () => units.map((u) => ({ value: u.name, label: u.name })),
+    () => units.map((u) => ({ value: String(u.id), label: u.name })),
     [units]
   );
 
@@ -52,27 +53,49 @@ export function ItemsSection({
     safePage * PAGE_SIZE
   );
 
-  const handleAddSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const effectiveNewUnitId = newUnitId || defaultUnitId;
+
+  const handleAddSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!newName.trim()) return;
-    onAdd(newName.trim(), newUnit || defaultUnit);
-    setNewName("");
-    setNewUnit(defaultUnit);
-    setIsAdding(false);
+    const parsedUnitId = Number(effectiveNewUnitId);
+    if (!newName.trim() || !parsedUnitId || submitting) return;
+    setSubmitting(true);
+    const ok = await onAdd(newName.trim(), parsedUnitId);
+    setSubmitting(false);
+    if (ok) {
+      setNewName("");
+      setNewUnitId(defaultUnitId);
+      setIsAdding(false);
+    }
   };
 
   const startEdit = (item: GamePropItem) => {
     setConfirmDeleteId(null);
     setEditingId(item.id);
     setEditName(item.name);
-    setEditUnit(item.unit);
+    setEditUnitId(String(item.unitId));
   };
 
-  const handleEditSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleEditSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!editingId || !editName.trim()) return;
-    onUpdate(editingId, editName.trim(), editUnit || defaultUnit);
-    setEditingId(null);
+    const parsedUnitId = Number(editUnitId || defaultUnitId);
+    if (editingId === null || !editName.trim() || !parsedUnitId || submitting) {
+      return;
+    }
+    setSubmitting(true);
+    const ok = await onUpdate(editingId, editName.trim(), parsedUnitId);
+    setSubmitting(false);
+    if (ok) {
+      setEditingId(null);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (submitting) return;
+    setSubmitting(true);
+    await onDelete(id);
+    setSubmitting(false);
+    setConfirmDeleteId(null);
   };
 
   return (
@@ -128,32 +151,42 @@ export function ItemsSection({
           onSubmit={handleAddSubmit}
           className="p-4 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800 space-y-3"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="text"
-              required
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Nama barang (mis. Gelas plastik) *"
-              className={`${INPUT_CLASS} sm:col-span-2`}
-            />
-            <SearchableSelect
-              value={newUnit}
-              onChange={setNewUnit}
-              options={unitOptions}
-              placeholder="Pilih satuan"
-              searchPlaceholder="Cari satuan..."
-              ariaLabel="Satuan barang"
-            />
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
-            >
-              Simpan Barang
-            </button>
-          </div>
+          {units.length === 0 ? (
+            <p className="text-xs text-amber-600 dark:text-amber-400">
+              Tambahkan minimal 1 data <strong>Satuan</strong> terlebih dahulu
+              sebelum mencatat barang games.
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Nama barang (mis. Gelas plastik) *"
+                  className={`${INPUT_CLASS} sm:col-span-2`}
+                />
+                <SearchableSelect
+                  value={effectiveNewUnitId}
+                  onChange={setNewUnitId}
+                  options={unitOptions}
+                  placeholder="Pilih satuan"
+                  searchPlaceholder="Cari satuan..."
+                  ariaLabel="Satuan barang"
+                />
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  Simpan Barang
+                </button>
+              </div>
+            </>
+          )}
         </form>
       )}
 
@@ -215,8 +248,8 @@ export function ItemsSection({
                         className={`${INPUT_CLASS} sm:col-span-2`}
                       />
                       <SearchableSelect
-                        value={editUnit}
-                        onChange={setEditUnit}
+                        value={editUnitId}
+                        onChange={setEditUnitId}
                         options={unitOptions}
                         placeholder="Pilih satuan"
                         searchPlaceholder="Cari satuan..."
@@ -233,7 +266,8 @@ export function ItemsSection({
                       </button>
                       <button
                         type="submit"
-                        className="min-h-[38px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+                        disabled={submitting}
+                        className="min-h-[38px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors cursor-pointer"
                       >
                         Simpan
                       </button>
@@ -253,7 +287,7 @@ export function ItemsSection({
                     {item.name}
                   </p>
                   <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 shrink-0">
-                    {item.unit}
+                    {item.unitName}
                   </span>
                 </div>
 
@@ -262,11 +296,9 @@ export function ItemsSection({
                     <>
                       <button
                         type="button"
-                        onClick={() => {
-                          onDelete(item.id);
-                          setConfirmDeleteId(null);
-                        }}
-                        className="min-h-[36px] px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                        disabled={submitting}
+                        onClick={() => void handleDelete(item.id)}
+                        className="min-h-[36px] px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                       >
                         Hapus
                       </button>

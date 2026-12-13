@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, Gamepad2, UtensilsCrossed } from "lucide-react";
-import type { QuickStats } from "@/lib/dashboard-mock";
+import type { QuickStats } from "@/types/dashboard";
 
 interface QuickStatsSectionProps {
   stats: QuickStats;

@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui";
-import type { EquipmentEntry } from "@/lib/consumable-mock";
+import type { EquipmentEntry } from "@/types/consumable";
 
 interface EquipmentFormModalProps {
   open: boolean;
   onClose: () => void;
   editingEquipment: EquipmentEntry | null;
-  onSubmit: (name: string) => void;
+  onSubmit: (name: string) => Promise<boolean>;
 }
 
 const INPUT_CLASS =
@@ -21,17 +21,24 @@ export function EquipmentFormModal({
   onSubmit,
 }: EquipmentFormModalProps) {
   const [name, setName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setName(editingEquipment ? editingEquipment.name : "");
   }, [open, editingEquipment]);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    onSubmit(name.trim());
-    onClose();
+    if (!name.trim() || submitting) return;
+
+    setSubmitting(true);
+    const ok = await onSubmit(name.trim());
+    setSubmitting(false);
+
+    if (ok) {
+      onClose();
+    }
   };
 
   return (
@@ -52,9 +59,14 @@ export function EquipmentFormModal({
           <button
             type="submit"
             form="equipment-form"
-            className="min-h-[42px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+            disabled={submitting}
+            className="min-h-[42px] px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            {editingEquipment ? "Simpan Perubahan" : "Simpan Perlengkapan"}
+            {submitting
+              ? "Menyimpan..."
+              : editingEquipment
+                ? "Simpan Perubahan"
+                : "Simpan Perlengkapan"}
           </button>
         </div>
       }

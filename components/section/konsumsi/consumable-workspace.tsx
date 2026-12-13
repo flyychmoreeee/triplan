@@ -1,37 +1,44 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { AlertCircle, Plus, X } from "lucide-react";
+import { useConsumable } from "@/hooks";
 import type {
+  ConsumableBundle,
   ConsumableEntry,
-  ConsumablePageData,
+  ConsumableInput,
   EquipmentEntry,
-} from "@/lib/consumable-mock";
-import {
-  ConsumableFormModal,
-  type ConsumableFormValues,
-} from "./consumable-form-modal";
+} from "@/types/consumable";
+import { ConsumableFormModal } from "./consumable-form-modal";
 import { ConsumableListSection } from "./consumable-list-section";
 import { ConsumableOverviewSection } from "./consumable-overview-section";
 import { EquipmentFormModal } from "./equipment-form-modal";
 import { EquipmentListSection } from "./equipment-list-section";
 
 interface ConsumableWorkspaceProps {
-  initialData: ConsumablePageData;
+  initialData: ConsumableBundle;
 }
 
 type ConsumableTab = "konsumsi" | "perlengkapan";
 
-function createTempId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-}
-
 export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<ConsumableTab>("konsumsi");
-  const [items, setItems] = useState<ConsumableEntry[]>(initialData.items);
-  const [equipments, setEquipments] = useState<EquipmentEntry[]>(
-    initialData.equipments
-  );
+  const {
+    items,
+    equipments,
+    units,
+    members,
+    error,
+    clearError,
+    addConsumable,
+    updateConsumable,
+    toggleConsumablePurchased,
+    deleteConsumable,
+    addEquipment,
+    updateEquipment,
+    toggleEquipmentPrepared,
+    deleteEquipment,
+  } = useConsumable(initialData);
 
   const [consumableModalOpen, setConsumableModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ConsumableEntry | null>(null);
@@ -50,40 +57,20 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
     }
   };
 
-  const handleSaveConsumable = (values: ConsumableFormValues) => {
-    const picName = values.picId
-      ? initialData.members.find((m) => m.id === values.picId)?.name
-      : undefined;
-
+  const handleSaveConsumable = async (
+    values: ConsumableInput
+  ): Promise<boolean> => {
     if (editingItem) {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === editingItem.id ? { ...item, ...values, picName } : item
-        )
-      );
-    } else {
-      setItems((prev) => [
-        {
-          id: createTempId("c"),
-          ...values,
-          picName,
-        },
-        ...prev,
-      ]);
+      return updateConsumable(editingItem.id, values);
     }
+    return addConsumable(values);
   };
 
-  const handleSaveEquipment = (name: string) => {
+  const handleSaveEquipment = async (name: string): Promise<boolean> => {
     if (editingEquipment) {
-      setEquipments((prev) =>
-        prev.map((eq) => (eq.id === editingEquipment.id ? { ...eq, name } : eq))
-      );
-    } else {
-      setEquipments((prev) => [
-        { id: createTempId("eq"), name, prepared: false },
-        ...prev,
-      ]);
+      return updateEquipment(editingEquipment.id, name);
     }
+    return addEquipment(name);
   };
 
   return (
@@ -109,6 +96,26 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
           </span>
         </button>
       </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200/80 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.8} />
+            <p className="leading-relaxed">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={clearError}
+            aria-label="Tutup pesan galat"
+            className="p-0.5 rounded-md hover:bg-red-100 dark:hover:bg-red-500/20 shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Tab Switcher: Makanan & Minuman / Perlengkapan */}
       <div
@@ -151,41 +158,23 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
 
           <ConsumableListSection
             items={items}
-            onTogglePurchased={(id) =>
-              setItems((prev) =>
-                prev.map((item) =>
-                  item.id === id
-                    ? { ...item, purchased: !item.purchased }
-                    : item
-                )
-              )
-            }
+            onTogglePurchased={toggleConsumablePurchased}
             onEdit={(item) => {
               setEditingItem(item);
               setConsumableModalOpen(true);
             }}
-            onDelete={(id) =>
-              setItems((prev) => prev.filter((item) => item.id !== id))
-            }
+            onDelete={deleteConsumable}
           />
         </div>
       ) : (
         <EquipmentListSection
           equipments={equipments}
-          onTogglePrepared={(id) =>
-            setEquipments((prev) =>
-              prev.map((eq) =>
-                eq.id === id ? { ...eq, prepared: !eq.prepared } : eq
-              )
-            )
-          }
+          onTogglePrepared={toggleEquipmentPrepared}
           onEdit={(eq) => {
             setEditingEquipment(eq);
             setEquipmentModalOpen(true);
           }}
-          onDelete={(id) =>
-            setEquipments((prev) => prev.filter((eq) => eq.id !== id))
-          }
+          onDelete={deleteEquipment}
         />
       )}
 
@@ -206,8 +195,8 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
       <ConsumableFormModal
         open={consumableModalOpen}
         onClose={() => setConsumableModalOpen(false)}
-        units={initialData.units}
-        members={initialData.members}
+        units={units}
+        members={members}
         editingItem={editingItem}
         onSubmit={handleSaveConsumable}
       />

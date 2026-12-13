@@ -1,17 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, CheckCircle2, Circle, Pencil, Trash2, User } from "lucide-react";
+import {
+  Calendar,
+  CheckCircle2,
+  Circle,
+  Pencil,
+  Trash2,
+  User,
+} from "lucide-react";
 import { formatIsoDate, formatRupiah } from "@/lib/format";
-import type { ExpenseEntry } from "@/lib/finance-mock";
-import type { CategoryItem } from "@/lib/master-data-mock";
+import type { ExpenseEntry } from "@/types/finance";
+import type { CategoryItem } from "@/types/master-data";
 
 interface ExpenseListSectionProps {
   expenses: ExpenseEntry[];
   categories: CategoryItem[];
-  onTogglePaid: (id: string) => void;
+  onTogglePaid: (id: number) => Promise<boolean>;
   onEdit: (expense: ExpenseEntry) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: number) => Promise<boolean>;
 }
 
 type StatusFilter = "all" | "paid" | "unpaid";
@@ -23,9 +30,12 @@ export function ExpenseListSection({
   onEdit,
   onDelete,
 }: ExpenseListSectionProps) {
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | "all">(
+    "all"
+  );
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const sortedExpenses = [...expenses].sort((a, b) =>
     b.paidAt.localeCompare(a.paidAt)
@@ -48,6 +58,14 @@ export function ExpenseListSection({
   }));
 
   const filteredTotal = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
+
+  const handleDelete = async (id: number) => {
+    if (deletingId !== null) return;
+    setDeletingId(id);
+    await onDelete(id);
+    setDeletingId(null);
+    setConfirmDeleteId(null);
+  };
 
   return (
     <section aria-label="Daftar pengeluaran" className="space-y-4">
@@ -145,7 +163,7 @@ export function ExpenseListSection({
 
                       <button
                         type="button"
-                        onClick={() => onTogglePaid(expense.id)}
+                        onClick={() => void onTogglePaid(expense.id)}
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
                           expense.paid
                             ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
@@ -197,11 +215,9 @@ export function ExpenseListSection({
                         <>
                           <button
                             type="button"
-                            onClick={() => {
-                              onDelete(expense.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                            disabled={deletingId === expense.id}
+                            onClick={() => void handleDelete(expense.id)}
+                            className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                           >
                             Hapus
                           </button>

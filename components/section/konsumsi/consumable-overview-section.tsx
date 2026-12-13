@@ -1,5 +1,5 @@
 import { formatRupiah } from "@/lib/format";
-import type { ConsumableEntry } from "@/lib/consumable-mock";
+import type { ConsumableEntry } from "@/types/consumable";
 
 interface ConsumableOverviewSectionProps {
   items: ConsumableEntry[];

@@ -1,37 +1,46 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { AlertCircle, Plus, X } from "lucide-react";
+import { useFinance } from "@/hooks";
 import type {
   ExpenseEntry,
-  FinancePageData,
+  ExpenseInput,
+  FinanceBundle,
   FundEntry,
-} from "@/lib/finance-mock";
-import {
-  ExpenseFormModal,
-  type ExpenseFormValues,
-} from "./expense-form-modal";
+  FundInput,
+} from "@/types/finance";
+import { ExpenseFormModal } from "./expense-form-modal";
 import { ExpenseListSection } from "./expense-list-section";
 import { FinanceOverviewSection } from "./finance-overview-section";
-import { FundFormModal, type FundFormValues } from "./fund-form-modal";
+import { FundFormModal } from "./fund-form-modal";
 import { FundListSection } from "./fund-list-section";
 
 interface FinanceWorkspaceProps {
-  initialData: FinancePageData;
+  initialData: FinanceBundle;
 }
 
 type FinanceTab = "pemasukan" | "pengeluaran";
 
-function createTempId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-}
-
 export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<FinanceTab>("pemasukan");
-  const [funds, setFunds] = useState<FundEntry[]>(initialData.funds);
-  const [expenses, setExpenses] = useState<ExpenseEntry[]>(
-    initialData.expenses
-  );
+  const {
+    funds,
+    expenses,
+    consumableTotal,
+    fundCategories,
+    expenseCategories,
+    members,
+    error,
+    clearError,
+    addFund,
+    updateFund,
+    deleteFund,
+    addExpense,
+    updateExpense,
+    toggleExpensePaid,
+    deleteExpense,
+  } = useFinance(initialData);
 
   const [fundModalOpen, setFundModalOpen] = useState(false);
   const [editingFund, setEditingFund] = useState<FundEntry | null>(null);
@@ -54,58 +63,18 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
     }
   };
 
-  const handleSaveFund = (values: FundFormValues) => {
-    const categoryName =
-      initialData.fundCategories.find((c) => c.id === values.categoryId)
-        ?.name ?? "Lainnya";
-
+  const handleSaveFund = async (values: FundInput): Promise<boolean> => {
     if (editingFund) {
-      setFunds((prev) =>
-        prev.map((item) =>
-          item.id === editingFund.id
-            ? { ...item, ...values, categoryName }
-            : item
-        )
-      );
-    } else {
-      setFunds((prev) => [
-        {
-          id: createTempId("f"),
-          ...values,
-          categoryName,
-        },
-        ...prev,
-      ]);
+      return updateFund(editingFund.id, values);
     }
+    return addFund(values);
   };
 
-  const handleSaveExpense = (values: ExpenseFormValues) => {
-    const categoryName =
-      initialData.expenseCategories.find((c) => c.id === values.categoryId)
-        ?.name ?? "Lainnya";
-    const picName = values.picId
-      ? initialData.members.find((m) => m.id === values.picId)?.name
-      : undefined;
-
+  const handleSaveExpense = async (values: ExpenseInput): Promise<boolean> => {
     if (editingExpense) {
-      setExpenses((prev) =>
-        prev.map((item) =>
-          item.id === editingExpense.id
-            ? { ...item, ...values, categoryName, picName }
-            : item
-        )
-      );
-    } else {
-      setExpenses((prev) => [
-        {
-          id: createTempId("e"),
-          ...values,
-          categoryName,
-          picName,
-        },
-        ...prev,
-      ]);
+      return updateExpense(editingExpense.id, values);
     }
+    return addExpense(values);
   };
 
   return (
@@ -135,10 +104,30 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
         </button>
       </header>
 
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200/80 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.8} />
+            <p className="leading-relaxed">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={clearError}
+            aria-label="Tutup pesan galat"
+            className="p-0.5 rounded-md hover:bg-red-100 dark:hover:bg-red-500/20 shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Ringkasan Saldo */}
       <FinanceOverviewSection
         totalIncome={totalIncome}
-        consumableTotal={initialData.consumableTotal}
+        consumableTotal={consumableTotal}
         otherExpenseTotal={otherExpenseTotal}
       />
 
@@ -181,33 +170,23 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
       {activeTab === "pemasukan" ? (
         <FundListSection
           funds={funds}
-          categories={initialData.fundCategories}
+          categories={fundCategories}
           onEdit={(fund) => {
             setEditingFund(fund);
             setFundModalOpen(true);
           }}
-          onDelete={(id) =>
-            setFunds((prev) => prev.filter((item) => item.id !== id))
-          }
+          onDelete={deleteFund}
         />
       ) : (
         <ExpenseListSection
           expenses={expenses}
-          categories={initialData.expenseCategories}
-          onTogglePaid={(id) =>
-            setExpenses((prev) =>
-              prev.map((item) =>
-                item.id === id ? { ...item, paid: !item.paid } : item
-              )
-            )
-          }
+          categories={expenseCategories}
+          onTogglePaid={toggleExpensePaid}
           onEdit={(expense) => {
             setEditingExpense(expense);
             setExpenseModalOpen(true);
           }}
-          onDelete={(id) =>
-            setExpenses((prev) => prev.filter((item) => item.id !== id))
-          }
+          onDelete={deleteExpense}
         />
       )}
 
@@ -229,7 +208,7 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
       <FundFormModal
         open={fundModalOpen}
         onClose={() => setFundModalOpen(false)}
-        categories={initialData.fundCategories}
+        categories={fundCategories}
         editingFund={editingFund}
         onSubmit={handleSaveFund}
       />
@@ -237,8 +216,8 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
       <ExpenseFormModal
         open={expenseModalOpen}
         onClose={() => setExpenseModalOpen(false)}
-        categories={initialData.expenseCategories}
-        members={initialData.members}
+        categories={expenseCategories}
+        members={members}
         editingExpense={editingExpense}
         onSubmit={handleSaveExpense}
       />

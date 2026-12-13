@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import { Pagination } from "@/components/ui";
-import type { CategoryItem } from "@/lib/master-data-mock";
+import type { CategoryItem } from "@/types/master-data";
 
 interface CategoryManagerSectionProps {
   title: string;
@@ -12,9 +12,9 @@ interface CategoryManagerSectionProps {
   placeholder: string;
   categories: CategoryItem[];
   icon?: LucideIcon;
-  onAdd: (name: string) => void;
-  onUpdate: (id: string, name: string) => void;
-  onDelete: (id: string) => void;
+  onAdd: (name: string) => Promise<boolean>;
+  onUpdate: (id: number, name: string) => Promise<boolean>;
+  onDelete: (id: number) => Promise<boolean>;
 }
 
 const PAGE_SIZE = 5;
@@ -33,12 +33,13 @@ export function CategoryManagerSection({
   onDelete,
 }: CategoryManagerSectionProps) {
   const [newName, setNewName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
 
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const filteredCategories = categories.filter((c) =>
     c.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
@@ -53,18 +54,34 @@ export function CategoryManagerSection({
     safePage * PAGE_SIZE
   );
 
-  const handleAdd = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAdd = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!newName.trim()) return;
-    onAdd(newName.trim());
-    setNewName("");
+    if (!newName.trim() || submitting) return;
+    setSubmitting(true);
+    const ok = await onAdd(newName.trim());
+    setSubmitting(false);
+    if (ok) {
+      setNewName("");
+    }
   };
 
-  const handleEdit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleEdit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!editingId || !editName.trim()) return;
-    onUpdate(editingId, editName.trim());
-    setEditingId(null);
+    if (editingId === null || !editName.trim() || submitting) return;
+    setSubmitting(true);
+    const ok = await onUpdate(editingId, editName.trim());
+    setSubmitting(false);
+    if (ok) {
+      setEditingId(null);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (submitting) return;
+    setSubmitting(true);
+    await onDelete(id);
+    setSubmitting(false);
+    setConfirmDeleteId(null);
   };
 
   return (
@@ -101,8 +118,9 @@ export function CategoryManagerSection({
         />
         <button
           type="submit"
+          disabled={submitting}
           aria-label={`Tambah ${title}`}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" strokeWidth={2} />
           <span className="hidden sm:inline">Tambah</span>
@@ -167,7 +185,8 @@ export function CategoryManagerSection({
                     />
                     <button
                       type="submit"
-                      className="min-h-[40px] px-3.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium shrink-0 cursor-pointer"
+                      disabled={submitting}
+                      className="min-h-[40px] px-3.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium disabled:opacity-50 shrink-0 cursor-pointer"
                     >
                       Simpan
                     </button>
@@ -198,11 +217,9 @@ export function CategoryManagerSection({
                     <>
                       <button
                         type="button"
-                        onClick={() => {
-                          onDelete(cat.id);
-                          setConfirmDeleteId(null);
-                        }}
-                        className="min-h-[34px] px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer"
+                        disabled={submitting}
+                        onClick={() => void handleDelete(cat.id)}
+                        className="min-h-[34px] px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                       >
                         Hapus
                       </button>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Scale } from "lucide-react";
-import type { MasterDataBundle } from "@/lib/master-data-mock";
+import { AlertCircle, Scale, X } from "lucide-react";
+import { useMasterData } from "@/hooks";
+import type { MasterDataBundle } from "@/types/master-data";
 import { CategoryManagerSection } from "./category-manager-section";
 import { ItemsSection } from "./items-section";
 import { MembersSection } from "./members-section";
@@ -23,13 +24,30 @@ const TABS: readonly { id: SettingsTab; label: string }[] = [
   { id: "categories", label: "Kategori" },
 ] as const;
 
-function createTempId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-}
-
 export function SettingsWorkspace({ initialData }: SettingsWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("all");
-  const [data, setData] = useState<MasterDataBundle>(initialData);
+  const {
+    data,
+    error,
+    clearError,
+    saveTrip,
+    addMember,
+    updateMember,
+    toggleMemberMeetingPoint,
+    deleteMember,
+    addUnit,
+    updateUnit,
+    deleteUnit,
+    addItem,
+    updateItem,
+    deleteItem,
+    addFundCategory,
+    updateFundCategory,
+    deleteFundCategory,
+    addExpenseCategory,
+    updateExpenseCategory,
+    deleteExpenseCategory,
+  } = useMasterData(initialData);
 
   const showSection = (tab: Exclude<SettingsTab, "all">) =>
     activeTab === "all" || activeTab === tab;
@@ -74,50 +92,38 @@ export function SettingsWorkspace({ initialData }: SettingsWorkspaceProps) {
         </div>
       </header>
 
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200/80 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.8} />
+            <p className="leading-relaxed">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={clearError}
+            aria-label="Tutup pesan galat"
+            className="p-0.5 rounded-md hover:bg-red-100 dark:hover:bg-red-500/20 shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       <div className="space-y-4">
         {showSection("trip") && (
-          <TripInfoSection
-            trip={data.trip}
-            onSave={(nextTrip) =>
-              setData((prev) => ({ ...prev, trip: nextTrip }))
-            }
-          />
+          <TripInfoSection trip={data.trip} onSave={saveTrip} />
         )}
 
         {showSection("members") && (
           <MembersSection
             members={data.members}
-            onAdd={(name) =>
-              setData((prev) => ({
-                ...prev,
-                members: [
-                  ...prev.members,
-                  { id: createTempId("m"), name, atMeetingPoint: false },
-                ],
-              }))
-            }
-            onUpdate={(id, name) =>
-              setData((prev) => ({
-                ...prev,
-                members: prev.members.map((m) =>
-                  m.id === id ? { ...m, name } : m
-                ),
-              }))
-            }
-            onToggleMeetingPoint={(id) =>
-              setData((prev) => ({
-                ...prev,
-                members: prev.members.map((m) =>
-                  m.id === id ? { ...m, atMeetingPoint: !m.atMeetingPoint } : m
-                ),
-              }))
-            }
-            onDelete={(id) =>
-              setData((prev) => ({
-                ...prev,
-                members: prev.members.filter((m) => m.id !== id),
-              }))
-            }
+            onAdd={addMember}
+            onUpdate={updateMember}
+            onToggleMeetingPoint={toggleMemberMeetingPoint}
+            onDelete={deleteMember}
           />
         )}
 
@@ -125,26 +131,9 @@ export function SettingsWorkspace({ initialData }: SettingsWorkspaceProps) {
           <ItemsSection
             items={data.items}
             units={data.units}
-            onAdd={(name, unit) =>
-              setData((prev) => ({
-                ...prev,
-                items: [...prev.items, { id: createTempId("i"), name, unit }],
-              }))
-            }
-            onUpdate={(id, name, unit) =>
-              setData((prev) => ({
-                ...prev,
-                items: prev.items.map((item) =>
-                  item.id === id ? { ...item, name, unit } : item
-                ),
-              }))
-            }
-            onDelete={(id) =>
-              setData((prev) => ({
-                ...prev,
-                items: prev.items.filter((item) => item.id !== id),
-              }))
-            }
+            onAdd={addItem}
+            onUpdate={updateItem}
+            onDelete={deleteItem}
           />
         )}
 
@@ -155,26 +144,9 @@ export function SettingsWorkspace({ initialData }: SettingsWorkspaceProps) {
             placeholder="Tambah satuan (mis. ikat, kotak, galon)"
             icon={Scale}
             categories={data.units}
-            onAdd={(name) =>
-              setData((prev) => ({
-                ...prev,
-                units: [...prev.units, { id: createTempId("u"), name }],
-              }))
-            }
-            onUpdate={(id, name) =>
-              setData((prev) => ({
-                ...prev,
-                units: prev.units.map((u) =>
-                  u.id === id ? { ...u, name } : u
-                ),
-              }))
-            }
-            onDelete={(id) =>
-              setData((prev) => ({
-                ...prev,
-                units: prev.units.filter((u) => u.id !== id),
-              }))
-            }
+            onAdd={addUnit}
+            onUpdate={updateUnit}
+            onDelete={deleteUnit}
           />
         )}
 
@@ -185,31 +157,9 @@ export function SettingsWorkspace({ initialData }: SettingsWorkspaceProps) {
               description="Pilihan sumber uang pada tab Pemasukan."
               placeholder="Tambah sumber (mis. Donatur)"
               categories={data.fundCategories}
-              onAdd={(name) =>
-                setData((prev) => ({
-                  ...prev,
-                  fundCategories: [
-                    ...prev.fundCategories,
-                    { id: createTempId("fc"), name },
-                  ],
-                }))
-              }
-              onUpdate={(id, name) =>
-                setData((prev) => ({
-                  ...prev,
-                  fundCategories: prev.fundCategories.map((c) =>
-                    c.id === id ? { ...c, name } : c
-                  ),
-                }))
-              }
-              onDelete={(id) =>
-                setData((prev) => ({
-                  ...prev,
-                  fundCategories: prev.fundCategories.filter(
-                    (c) => c.id !== id
-                  ),
-                }))
-              }
+              onAdd={addFundCategory}
+              onUpdate={updateFundCategory}
+              onDelete={deleteFundCategory}
             />
 
             <CategoryManagerSection
@@ -217,31 +167,9 @@ export function SettingsWorkspace({ initialData }: SettingsWorkspaceProps) {
               description="Pilihan kategori pada tab Pengeluaran."
               placeholder="Tambah kategori (mis. Dokumentasi)"
               categories={data.expenseCategories}
-              onAdd={(name) =>
-                setData((prev) => ({
-                  ...prev,
-                  expenseCategories: [
-                    ...prev.expenseCategories,
-                    { id: createTempId("ec"), name },
-                  ],
-                }))
-              }
-              onUpdate={(id, name) =>
-                setData((prev) => ({
-                  ...prev,
-                  expenseCategories: prev.expenseCategories.map((c) =>
-                    c.id === id ? { ...c, name } : c
-                  ),
-                }))
-              }
-              onDelete={(id) =>
-                setData((prev) => ({
-                  ...prev,
-                  expenseCategories: prev.expenseCategories.filter(
-                    (c) => c.id !== id
-                  ),
-                }))
-              }
+              onAdd={addExpenseCategory}
+              onUpdate={updateExpenseCategory}
+              onDelete={deleteExpenseCategory}
             />
           </div>
         )}
