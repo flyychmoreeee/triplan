@@ -51,11 +51,11 @@ export interface DashboardData {
 export function getMockDashboardData(): DashboardData {
   return {
     trip: {
-      name: "Liburan Akhir Semester XII-A",
-      villaName: "Villa Pinewood Puncak",
-      address: "Cisarua, Kabupaten Bogor",
-      startDate: new Date(2026, 11, 27),
-      endDate: new Date(2026, 11, 29),
+      name: "Ngevilla bareng SIB 1E",
+      villaName: "The View Villa",
+      address: "Jl. Raya Punten No.67, Punten, Kec. Bumiaji, Kota Batu, Jawa Timur 65338",
+      startDate: new Date("2027-02-03"),
+      endDate: new Date("2027-02-04"),
     },
     finance: {
       totalIncome: 5250000,

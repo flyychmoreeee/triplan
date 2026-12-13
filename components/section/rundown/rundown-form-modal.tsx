@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { DatePicker, Modal, SearchableSelect } from "@/components/ui";
 import type { MemberItem } from "@/lib/master-data-mock";
 import type { GameOption, RundownEntry } from "@/lib/rundown-mock";
 
@@ -46,6 +46,15 @@ export function RundownFormModal({
   const [picId, setPicId] = useState("");
   const [gameId, setGameId] = useState("");
   const [note, setNote] = useState("");
+
+  const memberOptions = useMemo(
+    () => members.map((m) => ({ value: m.id, label: m.name })),
+    [members]
+  );
+  const gameOptions = useMemo(
+    () => games.map((g) => ({ value: g.id, label: g.name })),
+    [games]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -140,14 +149,7 @@ export function RundownFormModal({
             >
               Tanggal *
             </label>
-            <input
-              id="rd-date"
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className={INPUT_CLASS}
-            />
+            <DatePicker id="rd-date" value={date} onChange={setDate} />
           </div>
 
           <div className="space-y-1.5">
@@ -209,19 +211,16 @@ export function RundownFormModal({
             >
               Penanggung Jawab / PIC
             </label>
-            <select
+            <SearchableSelect
               id="rd-pic"
               value={picId}
-              onChange={(e) => setPicId(e.target.value)}
-              className={INPUT_CLASS}
-            >
-              <option value="">— Pilih anggota —</option>
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
-                </option>
-              ))}
-            </select>
+              onChange={setPicId}
+              options={memberOptions}
+              placeholder="Pilih anggota..."
+              searchPlaceholder="Cari nama anggota..."
+              allowEmpty
+              emptyLabel="Tanpa PIC"
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -231,19 +230,16 @@ export function RundownFormModal({
             >
               Game Terkait (opsional)
             </label>
-            <select
+            <SearchableSelect
               id="rd-game"
               value={gameId}
-              onChange={(e) => setGameId(e.target.value)}
-              className={INPUT_CLASS}
-            >
-              <option value="">— Tidak ada —</option>
-              {games.map((game) => (
-                <option key={game.id} value={game.id}>
-                  {game.name}
-                </option>
-              ))}
-            </select>
+              onChange={setGameId}
+              options={gameOptions}
+              placeholder="Pilih game..."
+              searchPlaceholder="Cari nama game..."
+              allowEmpty
+              emptyLabel="Tidak ada game"
+            />
           </div>
         </div>
 

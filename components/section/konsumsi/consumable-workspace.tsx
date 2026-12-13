@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import type {
   ConsumableEntry,
   ConsumablePageData,
+  EquipmentEntry,
 } from "@/lib/consumable-mock";
 import {
   ConsumableFormModal,
@@ -12,26 +13,44 @@ import {
 } from "./consumable-form-modal";
 import { ConsumableListSection } from "./consumable-list-section";
 import { ConsumableOverviewSection } from "./consumable-overview-section";
+import { EquipmentFormModal } from "./equipment-form-modal";
+import { EquipmentListSection } from "./equipment-list-section";
 
 interface ConsumableWorkspaceProps {
   initialData: ConsumablePageData;
 }
 
-function createTempId(): string {
-  return `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+type ConsumableTab = "konsumsi" | "perlengkapan";
+
+function createTempId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
+  const [activeTab, setActiveTab] = useState<ConsumableTab>("konsumsi");
   const [items, setItems] = useState<ConsumableEntry[]>(initialData.items);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [equipments, setEquipments] = useState<EquipmentEntry[]>(
+    initialData.equipments
+  );
+
+  const [consumableModalOpen, setConsumableModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ConsumableEntry | null>(null);
 
+  const [equipmentModalOpen, setEquipmentModalOpen] = useState(false);
+  const [editingEquipment, setEditingEquipment] =
+    useState<EquipmentEntry | null>(null);
+
   const openAddModal = () => {
-    setEditingItem(null);
-    setModalOpen(true);
+    if (activeTab === "konsumsi") {
+      setEditingItem(null);
+      setConsumableModalOpen(true);
+    } else {
+      setEditingEquipment(null);
+      setEquipmentModalOpen(true);
+    }
   };
 
-  const handleSave = (values: ConsumableFormValues) => {
+  const handleSaveConsumable = (values: ConsumableFormValues) => {
     const picName = values.picId
       ? initialData.members.find((m) => m.id === values.picId)?.name
       : undefined;
@@ -45,10 +64,23 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
     } else {
       setItems((prev) => [
         {
-          id: createTempId(),
+          id: createTempId("c"),
           ...values,
           picName,
         },
+        ...prev,
+      ]);
+    }
+  };
+
+  const handleSaveEquipment = (name: string) => {
+    if (editingEquipment) {
+      setEquipments((prev) =>
+        prev.map((eq) => (eq.id === editingEquipment.id ? { ...eq, name } : eq))
+      );
+    } else {
+      setEquipments((prev) => [
+        { id: createTempId("eq"), name, prepared: false },
         ...prev,
       ]);
     }
@@ -62,7 +94,7 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
             Konsumsi
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-            Catat kebutuhan makanan, minuman, snack, dan bumbu selama di villa.
+            Catat makanan, minuman, serta checklist perlengkapan alat masak.
           </p>
         </div>
 
@@ -72,47 +104,119 @@ export function ConsumableWorkspace({ initialData }: ConsumableWorkspaceProps) {
           className="hidden sm:inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" strokeWidth={2} />
-          <span>Tambah Item</span>
+          <span>
+            {activeTab === "konsumsi" ? "Tambah Item" : "Tambah Perlengkapan"}
+          </span>
         </button>
       </header>
 
-      <ConsumableOverviewSection items={items} />
+      {/* Tab Switcher: Makanan & Minuman / Perlengkapan */}
+      <div
+        role="tablist"
+        aria-label="Tab konsumsi"
+        className="grid grid-cols-2 p-1 rounded-2xl bg-zinc-100/90 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "konsumsi"}
+          onClick={() => setActiveTab("konsumsi")}
+          className={`min-h-[42px] rounded-xl text-sm font-medium transition-all cursor-pointer ${
+            activeTab === "konsumsi"
+              ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 shadow-xs"
+              : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
+          }`}
+        >
+          Makanan & Minuman ({items.length})
+        </button>
 
-      <ConsumableListSection
-        items={items}
-        onTogglePurchased={(id) =>
-          setItems((prev) =>
-            prev.map((item) =>
-              item.id === id ? { ...item, purchased: !item.purchased } : item
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "perlengkapan"}
+          onClick={() => setActiveTab("perlengkapan")}
+          className={`min-h-[42px] rounded-xl text-sm font-medium transition-all cursor-pointer ${
+            activeTab === "perlengkapan"
+              ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 shadow-xs"
+              : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
+          }`}
+        >
+          Perlengkapan ({equipments.length})
+        </button>
+      </div>
+
+      {activeTab === "konsumsi" ? (
+        <div className="space-y-6">
+          <ConsumableOverviewSection items={items} />
+
+          <ConsumableListSection
+            items={items}
+            onTogglePurchased={(id) =>
+              setItems((prev) =>
+                prev.map((item) =>
+                  item.id === id
+                    ? { ...item, purchased: !item.purchased }
+                    : item
+                )
+              )
+            }
+            onEdit={(item) => {
+              setEditingItem(item);
+              setConsumableModalOpen(true);
+            }}
+            onDelete={(id) =>
+              setItems((prev) => prev.filter((item) => item.id !== id))
+            }
+          />
+        </div>
+      ) : (
+        <EquipmentListSection
+          equipments={equipments}
+          onTogglePrepared={(id) =>
+            setEquipments((prev) =>
+              prev.map((eq) =>
+                eq.id === id ? { ...eq, prepared: !eq.prepared } : eq
+              )
             )
-          )
-        }
-        onEdit={(item) => {
-          setEditingItem(item);
-          setModalOpen(true);
-        }}
-        onDelete={(id) =>
-          setItems((prev) => prev.filter((item) => item.id !== id))
-        }
-      />
+          }
+          onEdit={(eq) => {
+            setEditingEquipment(eq);
+            setEquipmentModalOpen(true);
+          }}
+          onDelete={(id) =>
+            setEquipments((prev) => prev.filter((eq) => eq.id !== id))
+          }
+        />
+      )}
 
       {/* Floating Action Button untuk HP */}
       <button
         type="button"
         onClick={openAddModal}
-        aria-label="Tambah Item Konsumsi"
+        aria-label={
+          activeTab === "konsumsi"
+            ? "Tambah Item Konsumsi"
+            : "Tambah Perlengkapan"
+        }
         className="sm:hidden fixed right-4 bottom-20 z-30 flex items-center justify-center w-14 h-14 rounded-2xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-lg hover:scale-105 active:scale-95 transition-transform cursor-pointer"
       >
         <Plus className="w-6 h-6" strokeWidth={2.2} />
       </button>
 
       <ConsumableFormModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        open={consumableModalOpen}
+        onClose={() => setConsumableModalOpen(false)}
         units={initialData.units}
         members={initialData.members}
         editingItem={editingItem}
-        onSubmit={handleSave}
+        onSubmit={handleSaveConsumable}
+      />
+
+      <EquipmentFormModal
+        open={equipmentModalOpen}
+        onClose={() => setEquipmentModalOpen(false)}
+        editingEquipment={editingEquipment}
+        onSubmit={handleSaveEquipment}
       />
     </div>
   );

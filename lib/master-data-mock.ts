@@ -37,11 +37,11 @@ export interface MasterDataBundle {
 export function getMockMasterData(): MasterDataBundle {
   return {
     trip: {
-      name: "Liburan Akhir Semester XII-A",
-      villaName: "Villa Pinewood Puncak",
-      address: "Jl. Raya Puncak KM 82, Cisarua, Kab. Bogor",
-      startDate: "2026-12-27",
-      endDate: "2026-12-29",
+      name: "Ngevilla bareng SIB 1E",
+      villaName: "The View Villa",
+      address: "Jl. Raya Punten No.67, Punten, Kec. Bumiaji, Kota Batu, Jawa Timur 65338",
+      startDate: "2027-02-03",
+      endDate: "2027-02-04",
     },
     members: [
       { id: "m1", name: "Budi Santoso", atMeetingPoint: true },

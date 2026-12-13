@@ -29,8 +29,15 @@ export interface ConsumableEntry {
   note?: string;
 }
 
+export interface EquipmentEntry {
+  id: string;
+  name: string;
+  prepared: boolean;
+}
+
 export interface ConsumablePageData {
   items: ConsumableEntry[];
+  equipments: EquipmentEntry[];
   units: UnitItem[];
   members: MemberItem[];
 }
@@ -41,6 +48,15 @@ export function getMockConsumableData(): ConsumablePageData {
   return {
     units: master.units,
     members: master.members,
+    equipments: [
+      { id: "eq1", name: "Wajan teflon besar", prepared: true },
+      { id: "eq2", name: "Kompor portable & gas kaleng", prepared: true },
+      { id: "eq3", name: "Panggangan BBQ & penjepit", prepared: false },
+      { id: "eq4", name: "Pisau dapur & talenan", prepared: true },
+      { id: "eq5", name: "Piring, gelas & sendok sekali pakai", prepared: false },
+      { id: "eq6", name: "Rice cooker / panci nasi", prepared: false },
+      { id: "eq7", name: "Baskom & spatula", prepared: true },
+    ],
     items: [
       {
         id: "c1",

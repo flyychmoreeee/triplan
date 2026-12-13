@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { DatePicker, Modal, SearchableSelect } from "@/components/ui";
 import { formatRupiahInput, parseRupiahInput } from "@/lib/format";
 import type { FundEntry } from "@/lib/finance-mock";
 import type { CategoryItem } from "@/lib/master-data-mock";
@@ -45,6 +45,11 @@ export function FundFormModal({
   const [amountInput, setAmountInput] = useState("");
   const [receivedAt, setReceivedAt] = useState("");
   const [note, setNote] = useState("");
+
+  const categoryOptions = useMemo(
+    () => categories.map((c) => ({ value: c.id, label: c.name })),
+    [categories]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -112,19 +117,14 @@ export function FundFormModal({
           >
             Sumber Dana *
           </label>
-          <select
+          <SearchableSelect
             id="fund-category"
-            required
             value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            className={INPUT_CLASS}
-          >
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+            onChange={setCategoryId}
+            options={categoryOptions}
+            placeholder="Pilih sumber dana"
+            searchPlaceholder="Cari sumber dana..."
+          />
         </div>
 
         <div className="space-y-1.5">
@@ -179,13 +179,10 @@ export function FundFormModal({
             >
               Tanggal *
             </label>
-            <input
+            <DatePicker
               id="fund-date"
-              type="date"
-              required
               value={receivedAt}
-              onChange={(e) => setReceivedAt(e.target.value)}
-              className={INPUT_CLASS}
+              onChange={setReceivedAt}
             />
           </div>
         </div>

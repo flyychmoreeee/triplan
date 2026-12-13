@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { DatePicker, Modal, SearchableSelect } from "@/components/ui";
 import { formatRupiahInput, parseRupiahInput } from "@/lib/format";
 import type { ExpenseEntry } from "@/lib/finance-mock";
 import type { CategoryItem, MemberItem } from "@/lib/master-data-mock";
@@ -51,6 +51,22 @@ export function ExpenseFormModal({
   const [paid, setPaid] = useState(false);
   const [picId, setPicId] = useState("");
   const [note, setNote] = useState("");
+
+  const categoryOptions = useMemo(
+    () => categories.map((c) => ({ value: c.id, label: c.name })),
+    [categories]
+  );
+  const memberOptions = useMemo(
+    () => members.map((m) => ({ value: m.id, label: m.name })),
+    [members]
+  );
+  const statusOptions = useMemo(
+    () => [
+      { value: "unpaid", label: "Belum dibayar" },
+      { value: "paid", label: "Sudah dibayar" },
+    ],
+    []
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -125,19 +141,14 @@ export function ExpenseFormModal({
             >
               Kategori *
             </label>
-            <select
+            <SearchableSelect
               id="expense-category"
-              required
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className={INPUT_CLASS}
-            >
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              onChange={setCategoryId}
+              options={categoryOptions}
+              placeholder="Pilih kategori"
+              searchPlaceholder="Cari kategori..."
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -147,15 +158,13 @@ export function ExpenseFormModal({
             >
               Status Pembayaran *
             </label>
-            <select
+            <SearchableSelect
               id="expense-status"
               value={paid ? "paid" : "unpaid"}
-              onChange={(e) => setPaid(e.target.value === "paid")}
-              className={INPUT_CLASS}
-            >
-              <option value="unpaid">Belum dibayar</option>
-              <option value="paid">Sudah dibayar</option>
-            </select>
+              onChange={(v) => setPaid(v === "paid")}
+              options={statusOptions}
+              searchable={false}
+            />
           </div>
         </div>
 
@@ -211,14 +220,7 @@ export function ExpenseFormModal({
             >
               Tanggal *
             </label>
-            <input
-              id="expense-date"
-              type="date"
-              required
-              value={paidAt}
-              onChange={(e) => setPaidAt(e.target.value)}
-              className={INPUT_CLASS}
-            />
+            <DatePicker id="expense-date" value={paidAt} onChange={setPaidAt} />
           </div>
         </div>
 
@@ -229,19 +231,16 @@ export function ExpenseFormModal({
           >
             Penanggung Jawab / PIC (opsional)
           </label>
-          <select
+          <SearchableSelect
             id="expense-pic"
             value={picId}
-            onChange={(e) => setPicId(e.target.value)}
-            className={INPUT_CLASS}
-          >
-            <option value="">— Pilih anggota —</option>
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.name}
-              </option>
-            ))}
-          </select>
+            onChange={setPicId}
+            options={memberOptions}
+            placeholder="Pilih anggota..."
+            searchPlaceholder="Cari nama anggota..."
+            allowEmpty
+            emptyLabel="Tanpa PIC"
+          />
         </div>
 
         <div className="space-y-1.5">

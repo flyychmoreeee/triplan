@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui";
+import { Modal, SearchableSelect } from "@/components/ui";
 import {
   detectLinkPlatform,
   getPlatformLabel,
@@ -50,6 +50,16 @@ export function GameFormModal({
   const [selectedItems, setSelectedItems] = useState<GameItemPivot[]>([]);
   const [pickerItemId, setPickerItemId] = useState("");
   const [pickerQty, setPickerQty] = useState("1");
+
+  const itemOptions = useMemo(
+    () =>
+      masterItems.map((item) => ({
+        value: item.id,
+        label: item.name,
+        hint: item.unit,
+      })),
+    [masterItems]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -302,18 +312,15 @@ export function GameFormModal({
           </span>
 
           <div className="grid grid-cols-12 gap-2">
-            <select
+            <SearchableSelect
               value={pickerItemId}
-              onChange={(e) => setPickerItemId(e.target.value)}
-              aria-label="Pilih barang"
-              className={`${INPUT_CLASS} col-span-7`}
-            >
-              {masterItems.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({item.unit})
-                </option>
-              ))}
-            </select>
+              onChange={setPickerItemId}
+              options={itemOptions}
+              placeholder="Pilih barang..."
+              searchPlaceholder="Cari barang..."
+              ariaLabel="Pilih barang"
+              className="col-span-7"
+            />
             <input
               type="number"
               min="1"

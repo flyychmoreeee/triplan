@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { Modal, SearchableSelect } from "@/components/ui";
 import { formatRupiahInput, parseRupiahInput } from "@/lib/format";
 import {
   CONSUMABLE_TYPES,
@@ -55,6 +55,26 @@ export function ConsumableFormModal({
   const [picId, setPicId] = useState("");
   const [purchased, setPurchased] = useState(false);
   const [note, setNote] = useState("");
+
+  const typeOptions = useMemo(
+    () => CONSUMABLE_TYPES.map((t) => ({ value: t, label: t })),
+    []
+  );
+  const statusOptions = useMemo(
+    () => [
+      { value: "unpurchased", label: "Belum dibeli" },
+      { value: "purchased", label: "Sudah dibeli" },
+    ],
+    []
+  );
+  const unitOptions = useMemo(
+    () => units.map((u) => ({ value: u.name, label: u.name })),
+    [units]
+  );
+  const memberOptions = useMemo(
+    () => members.map((m) => ({ value: m.id, label: m.name })),
+    [members]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -185,18 +205,13 @@ export function ConsumableFormModal({
             >
               Jenis *
             </label>
-            <select
+            <SearchableSelect
               id="cons-type"
               value={type}
-              onChange={(e) => setType(e.target.value as ConsumableType)}
-              className={INPUT_CLASS}
-            >
-              {CONSUMABLE_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setType(v as ConsumableType)}
+              options={typeOptions}
+              searchable={false}
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -206,15 +221,13 @@ export function ConsumableFormModal({
             >
               Status Belanja *
             </label>
-            <select
+            <SearchableSelect
               id="cons-status"
               value={purchased ? "purchased" : "unpurchased"}
-              onChange={(e) => setPurchased(e.target.value === "purchased")}
-              className={INPUT_CLASS}
-            >
-              <option value="unpurchased">Belum dibeli</option>
-              <option value="purchased">Sudah dibeli</option>
-            </select>
+              onChange={(v) => setPurchased(v === "purchased")}
+              options={statusOptions}
+              searchable={false}
+            />
           </div>
         </div>
 
@@ -246,18 +259,14 @@ export function ConsumableFormModal({
             >
               Satuan *
             </label>
-            <select
+            <SearchableSelect
               id="cons-unit"
               value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              className={INPUT_CLASS}
-            >
-              {units.map((u) => (
-                <option key={u.id} value={u.name}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
+              onChange={setUnit}
+              options={unitOptions}
+              placeholder="Pilih satuan"
+              searchPlaceholder="Cari satuan..."
+            />
           </div>
         </div>
 
@@ -340,19 +349,16 @@ export function ConsumableFormModal({
             >
               Penanggung Jawab (opsional)
             </label>
-            <select
+            <SearchableSelect
               id="cons-pic"
               value={picId}
-              onChange={(e) => setPicId(e.target.value)}
-              className={INPUT_CLASS}
-            >
-              <option value="">— Pilih anggota —</option>
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
-                </option>
-              ))}
-            </select>
+              onChange={setPicId}
+              options={memberOptions}
+              placeholder="Pilih anggota..."
+              searchPlaceholder="Cari nama anggota..."
+              allowEmpty
+              emptyLabel="Tanpa PIC"
+            />
           </div>
         </div>
 

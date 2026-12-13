@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Package, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Package, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Pagination, SearchableSelect } from "@/components/ui";
 import type { GamePropItem, UnitItem } from "@/lib/master-data-mock";
 
 interface ItemsSectionProps {
@@ -11,6 +12,8 @@ interface ItemsSectionProps {
   onUpdate: (id: string, name: string, unit: string) => void;
   onDelete: (id: string) => void;
 }
+
+const PAGE_SIZE = 5;
 
 const INPUT_CLASS =
   "w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-zinc-50/70 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 dark:focus:ring-zinc-100/15 focus:border-zinc-400 dark:focus:border-zinc-600 transition-colors";
@@ -26,11 +29,28 @@ export function ItemsSection({
   const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState("");
   const [newUnit, setNewUnit] = useState<string>(defaultUnit);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editUnit, setEditUnit] = useState<string>(defaultUnit);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const unitOptions = useMemo(
+    () => units.map((u) => ({ value: u.name, label: u.name })),
+    [units]
+  );
+
+  const filteredItems = items.filter((item) =>
+    item.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
+  );
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = filteredItems.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
 
   const handleAddSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -51,7 +71,7 @@ export function ItemsSection({
   const handleEditSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingId || !editName.trim()) return;
-    onUpdate(editingId, editName.trim(), editUnit);
+    onUpdate(editingId, editName.trim(), editUnit || defaultUnit);
     setEditingId(null);
   };
 
@@ -117,18 +137,14 @@ export function ItemsSection({
               placeholder="Nama barang (mis. Gelas plastik) *"
               className={`${INPUT_CLASS} sm:col-span-2`}
             />
-            <select
+            <SearchableSelect
               value={newUnit}
-              onChange={(e) => setNewUnit(e.target.value)}
-              aria-label="Satuan barang"
-              className={INPUT_CLASS}
-            >
-              {units.map((unit) => (
-                <option key={unit.id} value={unit.name}>
-                  Satuan: {unit.name}
-                </option>
-              ))}
-            </select>
+              onChange={setNewUnit}
+              options={unitOptions}
+              placeholder="Pilih satuan"
+              searchPlaceholder="Cari satuan..."
+              ariaLabel="Satuan barang"
+            />
           </div>
           <div className="flex justify-end">
             <button
@@ -141,13 +157,47 @@ export function ItemsSection({
         </form>
       )}
 
-      {items.length === 0 ? (
+      {items.length > PAGE_SIZE && (
+        <div className="relative">
+          <Search
+            className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.8}
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Cari nama barang..."
+            className="w-full h-10 pl-10 pr-9 rounded-xl bg-zinc-50/70 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 text-xs text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600 transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setPage(1);
+              }}
+              aria-label="Hapus pencarian"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {paginatedItems.length === 0 ? (
         <p className="text-xs text-zinc-400 dark:text-zinc-500 text-center py-6">
-          Belum ada data barang. Ketuk Tambah untuk mulai mencatat.
+          {searchQuery
+            ? "Barang tidak ditemukan."
+            : "Belum ada data barang. Ketuk Tambah untuk mulai mencatat."}
         </p>
       ) : (
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800/80 -mx-1">
-          {items.map((item) => {
+          {paginatedItems.map((item) => {
             const isEditing = editingId === item.id;
             const isConfirmingDelete = confirmDeleteId === item.id;
 
@@ -164,18 +214,14 @@ export function ItemsSection({
                         placeholder="Nama barang"
                         className={`${INPUT_CLASS} sm:col-span-2`}
                       />
-                      <select
+                      <SearchableSelect
                         value={editUnit}
-                        onChange={(e) => setEditUnit(e.target.value)}
-                        aria-label="Satuan barang"
-                        className={INPUT_CLASS}
-                      >
-                        {units.map((unit) => (
-                          <option key={unit.id} value={unit.name}>
-                            Satuan: {unit.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setEditUnit}
+                        options={unitOptions}
+                        placeholder="Pilih satuan"
+                        searchPlaceholder="Cari satuan..."
+                        ariaLabel="Satuan barang"
+                      />
                     </div>
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -258,6 +304,13 @@ export function ItemsSection({
           })}
         </ul>
       )}
+
+      <Pagination
+        page={safePage}
+        totalItems={filteredItems.length}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+      />
     </section>
   );
 }

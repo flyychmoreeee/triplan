@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, MapPin } from "lucide-react";
+import { DatePicker } from "@/components/ui";
 import type { TripInfo } from "@/lib/master-data-mock";
 
 interface TripInfoSectionProps {
@@ -112,13 +113,19 @@ export function TripInfoSection({ trip, onSave }: TripInfoSectionProps) {
             >
               Tanggal Berangkat
             </label>
-            <input
+            <DatePicker
               id="trip-start"
-              type="date"
-              required
               value={form.startDate}
-              onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-              className={INPUT_CLASS}
+              onChange={(nextStart) =>
+                setForm((prev) => ({
+                  ...prev,
+                  startDate: nextStart,
+                  endDate:
+                    prev.endDate && prev.endDate < nextStart
+                      ? nextStart
+                      : prev.endDate,
+                }))
+              }
             />
           </div>
 
@@ -129,14 +136,13 @@ export function TripInfoSection({ trip, onSave }: TripInfoSectionProps) {
             >
               Tanggal Pulang
             </label>
-            <input
+            <DatePicker
               id="trip-end"
-              type="date"
-              required
-              min={form.startDate}
               value={form.endDate}
-              onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-              className={INPUT_CLASS}
+              min={form.startDate}
+              onChange={(nextEnd) =>
+                setForm((prev) => ({ ...prev, endDate: nextEnd }))
+              }
             />
           </div>
         </div>
