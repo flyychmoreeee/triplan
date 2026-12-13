@@ -39,3 +39,17 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# agent
+/.agents/
+/.claude/
+/.cursor/
+/.devin/
+/.google/
+/.gemini/
+/.vscode/
+node_modules/
+dist/
+.env
+PRD.md 
+prisma-8.md
