@@ -7,6 +7,7 @@ import {
   Download,
   Plus,
   RefreshCw,
+  Sparkles,
   X,
 } from "lucide-react";
 import { useRundown } from "@/hooks";
@@ -16,6 +17,7 @@ import {
   groupRundownByDay,
 } from "@/lib/rundown-utils";
 import type { RundownEntry, RundownInput } from "@/types/rundown";
+import { RundownAiModal } from "./rundown-ai-modal";
 import { RundownDaySection } from "./rundown-day-section";
 import { RundownFormModal } from "./rundown-form-modal";
 
@@ -58,10 +60,12 @@ export function RundownWorkspace() {
     addItem,
     updateItem,
     deleteItem,
+    applyBatch,
   } = useRundown();
 
   const [selectedDate, setSelectedDate] = useState<string>("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RundownEntry | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -132,7 +136,16 @@ export function RundownWorkspace() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setAiModalOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4" strokeWidth={1.8} />
+            <span>Susun AI</span>
+          </button>
+
           <button
             type="button"
             onClick={handleDownloadPdf}
@@ -263,6 +276,16 @@ export function RundownWorkspace() {
         games={games}
         editingItem={editingItem}
         onSubmit={handleSave}
+      />
+
+      <RundownAiModal
+        open={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+        trip={trip}
+        games={games}
+        membersCount={members.length}
+        existingCount={items.length}
+        onApplyBatch={applyBatch}
       />
     </div>
   );

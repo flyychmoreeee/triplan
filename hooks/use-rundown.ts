@@ -3,13 +3,18 @@
 import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  applyRundownBatchAction,
   createRundownItemAction,
   deleteRundownItemAction,
   getRundownBundleAction,
   updateRundownItemAction,
 } from "@/actions/rundown.actions";
 import { queryKeys } from "@/lib/query-keys";
-import type { RundownBundle, RundownInput } from "@/types/rundown";
+import type {
+  RundownBatchMode,
+  RundownBundle,
+  RundownInput,
+} from "@/types/rundown";
 
 export function useRundown() {
   const queryClient = useQueryClient();
@@ -101,6 +106,21 @@ export function useRundown() {
     [runMutation, updateCache, markDashboardStale]
   );
 
+  const applyBatch = useCallback(
+    async (mode: RundownBatchMode, items: RundownInput[]): Promise<boolean> =>
+      runMutation(async () => {
+        const res = await applyRundownBatchAction(mode, items);
+        if (!res.ok) {
+          setError(res.error);
+          return false;
+        }
+        updateCache((prev) => ({ ...prev, items: res.data }));
+        markDashboardStale();
+        return true;
+      }),
+    [runMutation, updateCache, markDashboardStale]
+  );
+
   return {
     data: query.data,
     isLoading: query.isLoading,
@@ -112,5 +132,6 @@ export function useRundown() {
     addItem,
     updateItem,
     deleteItem,
+    applyBatch,
   };
 }
