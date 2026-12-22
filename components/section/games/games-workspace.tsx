@@ -8,8 +8,9 @@ import type { GameEntry, GameInput } from "@/types/games";
 import { GameFormModal } from "./game-form-modal";
 import { GameListSection } from "./game-list-section";
 import { ItemRecapSection } from "./item-recap-section";
+import { TeamSpinnerSection } from "./team-spinner-section";
 
-type GamesTab = "games" | "rekap";
+type GamesTab = "games" | "rekap" | "kelompok";
 
 function GamesSkeleton() {
   return (
@@ -40,6 +41,9 @@ export function GamesWorkspace() {
     updateGame,
     toggleItemPrepared,
     deleteGame,
+    saveTeams,
+    clearTeams,
+    isPending,
   } = useGames();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -67,9 +71,14 @@ export function GamesWorkspace() {
     );
   }
 
-  const { games, masterItems } = data;
+  const { games, masterItems, members, teams } = data;
   const recapItems = aggregateGameItems(games);
   const totalDuration = games.reduce((sum, g) => sum + g.durationMinutes, 0);
+  const hasGlobalTeams = teams.some((t) => t.gameId === null);
+  const savedPerGameCount = new Set(
+    teams.filter((t) => t.gameId !== null).map((t) => t.gameId)
+  ).size;
+  const teamsBadgeCount = (hasGlobalTeams ? 1 : 0) + savedPerGameCount;
 
   const openAddModal = () => {
     setEditingGame(null);
@@ -129,20 +138,21 @@ export function GamesWorkspace() {
       <div
         role="tablist"
         aria-label="Tab games"
-        className="grid grid-cols-2 p-1 rounded-2xl bg-zinc-100/90 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800"
+        className="grid grid-cols-3 p-1 rounded-2xl bg-zinc-100/90 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 gap-0.5"
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "games"}
           onClick={() => setActiveTab("games")}
-          className={`min-h-[42px] rounded-xl text-sm font-medium transition-all cursor-pointer ${
+          className={`min-h-[42px] px-2 rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer truncate ${
             activeTab === "games"
               ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 shadow-xs"
               : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
           }`}
         >
-          Daftar Games ({games.length})
+          <span className="sm:hidden">Games ({games.length})</span>
+          <span className="hidden sm:inline">Daftar Games ({games.length})</span>
         </button>
 
         <button
@@ -150,13 +160,30 @@ export function GamesWorkspace() {
           role="tab"
           aria-selected={activeTab === "rekap"}
           onClick={() => setActiveTab("rekap")}
-          className={`min-h-[42px] rounded-xl text-sm font-medium transition-all cursor-pointer ${
+          className={`min-h-[42px] px-2 rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer truncate ${
             activeTab === "rekap"
               ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 shadow-xs"
               : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
           }`}
         >
-          Rekap Barang ({recapItems.length})
+          <span className="sm:hidden">Barang ({recapItems.length})</span>
+          <span className="hidden sm:inline">
+            Rekap Barang ({recapItems.length})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "kelompok"}
+          onClick={() => setActiveTab("kelompok")}
+          className={`min-h-[42px] px-2 rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer truncate ${
+            activeTab === "kelompok"
+              ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 shadow-xs"
+              : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
+          }`}
+        >
+          {teamsBadgeCount > 0 ? `Kelompok (${teamsBadgeCount})` : "Kelompok"}
         </button>
       </div>
 
@@ -170,21 +197,32 @@ export function GamesWorkspace() {
           }}
           onDelete={deleteGame}
         />
-      ) : (
+      ) : activeTab === "rekap" ? (
         <ItemRecapSection
           recapItems={recapItems}
           onToggleItemPrepared={toggleItemPrepared}
         />
+      ) : (
+        <TeamSpinnerSection
+          members={members}
+          games={games}
+          teams={teams}
+          isPending={isPending}
+          onSaveTeams={saveTeams}
+          onClearTeams={clearTeams}
+        />
       )}
 
-      <button
-        type="button"
-        onClick={openAddModal}
-        aria-label="Tambah Game"
-        className="sm:hidden fixed right-4 bottom-20 z-30 flex items-center justify-center w-14 h-14 rounded-2xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-lg hover:scale-105 active:scale-95 transition-transform cursor-pointer"
-      >
-        <Plus className="w-6 h-6" strokeWidth={2.2} />
-      </button>
+      {activeTab !== "kelompok" && (
+        <button
+          type="button"
+          onClick={openAddModal}
+          aria-label="Tambah Game"
+          className="sm:hidden fixed right-4 bottom-20 z-30 flex items-center justify-center w-14 h-14 rounded-2xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-lg hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+        >
+          <Plus className="w-6 h-6" strokeWidth={2.2} />
+        </button>
+      )}
 
       <GameFormModal
         open={modalOpen}

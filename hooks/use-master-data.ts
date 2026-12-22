@@ -93,7 +93,12 @@ export function useMasterData() {
           return false;
         }
         updateCache((prev) => ({ ...prev, members: [...prev.members, res.data] }));
-        markStale([queryKeys.finance, queryKeys.consumable, queryKeys.rundown]);
+        markStale([
+          queryKeys.finance,
+          queryKeys.consumable,
+          queryKeys.rundown,
+          queryKeys.games,
+        ]);
         return true;
       }),
     [runMutation, updateCache, markStale]
@@ -116,6 +121,7 @@ export function useMasterData() {
           queryKeys.finance,
           queryKeys.consumable,
           queryKeys.rundown,
+          queryKeys.games,
         ]);
         return true;
       }),
@@ -170,6 +176,7 @@ export function useMasterData() {
           queryKeys.finance,
           queryKeys.consumable,
           queryKeys.rundown,
+          queryKeys.games,
         ]);
         return true;
       }),

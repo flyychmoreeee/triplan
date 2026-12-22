@@ -5,7 +5,13 @@ import { formatDbError } from "@/lib/db-error";
 import { detectLinkPlatform, normalizeLinkUrl } from "@/lib/games-utils";
 import * as gamesService from "@/services/games.service";
 import { fail, ok, type ActionResult } from "@/types/action-result";
-import type { GameEntry, GameInput, GamesBundle } from "@/types/games";
+import type {
+  GameEntry,
+  GameInput,
+  GamesBundle,
+  GameTeamEntry,
+  SaveGameTeamsInput,
+} from "@/types/games";
 
 export async function getGamesBundleAction(): Promise<GamesBundle> {
   return gamesService.getGamesBundle();
@@ -132,5 +138,83 @@ export async function deleteGameAction(
     return ok({ id });
   } catch (error) {
     return fail(formatDbError(error, { fallback: "Gagal menghapus game." }));
+  }
+}
+
+export async function saveGameTeamsAction(
+  input: SaveGameTeamsInput
+): Promise<ActionResult<GameTeamEntry[]>> {
+  if (
+    input.gameId !== null &&
+    (!Number.isInteger(input.gameId) || input.gameId <= 0)
+  ) {
+    return fail("Game yang dipilih tidak valid.");
+  }
+
+  if (!Array.isArray(input.teams) || input.teams.length === 0) {
+    return fail("Daftar kelompok tidak boleh kosong.");
+  }
+
+  const normalizedTeams: SaveGameTeamsInput["teams"] = [];
+  for (const team of input.teams) {
+    const name = team.name.trim();
+    if (!name) {
+      return fail("Nama kelompok wajib diisi.");
+    }
+    if (!Number.isInteger(team.orderIndex) || team.orderIndex < 0) {
+      return fail("Urutan kelompok tidak valid.");
+    }
+    if (!Array.isArray(team.memberIds)) {
+      return fail("Daftar anggota kelompok tidak valid.");
+    }
+
+    const uniqueMemberIds: number[] = [];
+    const seen = new Set<number>();
+    for (const memberId of team.memberIds) {
+      if (!Number.isInteger(memberId) || memberId <= 0) {
+        return fail("Anggota yang dipilih tidak valid.");
+      }
+      if (!seen.has(memberId)) {
+        seen.add(memberId);
+        uniqueMemberIds.push(memberId);
+      }
+    }
+
+    normalizedTeams.push({
+      name,
+      orderIndex: team.orderIndex,
+      memberIds: uniqueMemberIds,
+    });
+  }
+
+  try {
+    const teams = await gamesService.saveGameTeams({
+      gameId: input.gameId,
+      teams: normalizedTeams,
+    });
+    revalidatePath("/games");
+    return ok(teams);
+  } catch (error) {
+    return fail(
+      formatDbError(error, { fallback: "Gagal menyimpan pembagian kelompok." })
+    );
+  }
+}
+
+export async function clearGameTeamsAction(
+  gameId: number | null
+): Promise<ActionResult<{ gameId: number | null }>> {
+  if (gameId !== null && (!Number.isInteger(gameId) || gameId <= 0)) {
+    return fail("Game yang dipilih tidak valid.");
+  }
+
+  try {
+    await gamesService.clearGameTeams(gameId);
+    revalidatePath("/games");
+    return ok({ gameId });
+  } catch (error) {
+    return fail(
+      formatDbError(error, { fallback: "Gagal menghapus pembagian kelompok." })
+    );
   }
 }

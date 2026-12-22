@@ -6,8 +6,10 @@ import type {
   GameItemPivot,
   GameLinkEntry,
   GamesBundle,
+  GameTeamEntry,
+  SaveGameTeamsInput,
 } from "@/types/games";
-import type { GamePropItem } from "@/types/master-data";
+import type { GamePropItem, MemberItem } from "@/types/master-data";
 
 async function loadGameById(id: number): Promise<GameEntry> {
   const row = await db.orm.public.Game.select(
@@ -57,12 +59,61 @@ async function loadGameById(id: number): Promise<GameEntry> {
   };
 }
 
+function mapTeamRow(row: {
+  id: number;
+  gameId: number | null;
+  game: { id: number; name: string } | null;
+  name: string;
+  orderIndex: number;
+  members: { memberId: number; member: { id: number; name: string } | null }[];
+}): GameTeamEntry {
+  return {
+    id: row.id,
+    gameId: row.gameId ?? null,
+    gameName: row.game?.name ?? null,
+    name: row.name,
+    orderIndex: row.orderIndex,
+    members: row.members
+      .map((tm) => ({
+        memberId: tm.memberId,
+        memberName: tm.member?.name ?? "",
+      }))
+      .sort((a, b) => a.memberName.localeCompare(b.memberName, "id")),
+  };
+}
+
+async function loadTeamsByGameId(
+  gameId: number | null
+): Promise<GameTeamEntry[]> {
+  const baseQuery = db.orm.public.GameTeam.select(
+    "id",
+    "gameId",
+    "name",
+    "orderIndex"
+  )
+    .include("game", (g) => g.select("id", "name"))
+    .include("members", (tm) =>
+      tm.select("memberId").include("member", (m) => m.select("id", "name"))
+    );
+
+  const filtered =
+    gameId === null
+      ? baseQuery.where((t) => t.gameId.isNull())
+      : baseQuery.where({ gameId });
+
+  const rows = await filtered
+    .orderBy([(t) => t.orderIndex.asc(), (t) => t.id.asc()])
+    .all();
+
+  return rows.map(mapTeamRow);
+}
+
 // ============================================================================
 // Bundle Read
 // ============================================================================
 
 export async function getGamesBundle(): Promise<GamesBundle> {
-  const [gameRows, masterItemRows] = await Promise.all([
+  const [gameRows, masterItemRows, memberRows, teamRows] = await Promise.all([
     db.orm.public.Game.select("id", "name", "description", "durationMinutes")
       .include("links", (l) =>
         l.select("id", "url", "platform").orderBy((x) => x.id.asc())
@@ -79,6 +130,16 @@ export async function getGamesBundle(): Promise<GamesBundle> {
     db.orm.public.Item.select("id", "name", "unitId")
       .include("unit", (u) => u.select("id", "name"))
       .orderBy((i) => i.name.asc())
+      .all(),
+    db.orm.public.Member.select("id", "name", "atMeetingPoint")
+      .orderBy((m) => m.name.asc())
+      .all(),
+    db.orm.public.GameTeam.select("id", "gameId", "name", "orderIndex")
+      .include("game", (g) => g.select("id", "name"))
+      .include("members", (tm) =>
+        tm.select("memberId").include("member", (m) => m.select("id", "name"))
+      )
+      .orderBy([(t) => t.orderIndex.asc(), (t) => t.id.asc()])
       .all(),
   ]);
 
@@ -108,9 +169,19 @@ export async function getGamesBundle(): Promise<GamesBundle> {
     unitName: row.unit?.name ?? "",
   }));
 
+  const members: MemberItem[] = memberRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    atMeetingPoint: row.atMeetingPoint,
+  }));
+
+  const teams: GameTeamEntry[] = teamRows.map(mapTeamRow);
+
   return {
     games,
     masterItems,
+    members,
+    teams,
   };
 }
 
@@ -205,4 +276,59 @@ export async function setGameItemPrepared(
 
 export async function deleteGame(id: number): Promise<void> {
   await db.orm.public.Game.where({ id }).delete();
+}
+
+// ============================================================================
+// Team Spinner (GameTeam & GameTeamMember)
+// ============================================================================
+
+export async function saveGameTeams(
+  input: SaveGameTeamsInput
+): Promise<GameTeamEntry[]> {
+  await db.transaction(async (tx) => {
+    if (input.gameId === null) {
+      await tx.orm.public.GameTeam.where((t) => t.gameId.isNull()).deleteAll();
+    } else {
+      await tx.orm.public.GameTeam.where({ gameId: input.gameId }).deleteAll();
+    }
+
+    const createdTeams = await tx.orm.public.GameTeam.select(
+      "id",
+      "orderIndex"
+    ).createAll(
+      input.teams.map((team) => ({
+        gameId: input.gameId,
+        name: team.name,
+        orderIndex: team.orderIndex,
+      }))
+    );
+
+    const teamIdByOrder = new Map<number, number>();
+    for (const created of createdTeams) {
+      teamIdByOrder.set(created.orderIndex, created.id);
+    }
+
+    const memberRows: { teamId: number; memberId: number }[] = [];
+    for (const team of input.teams) {
+      const teamId = teamIdByOrder.get(team.orderIndex);
+      if (teamId === undefined) continue;
+      for (const memberId of team.memberIds) {
+        memberRows.push({ teamId, memberId });
+      }
+    }
+
+    if (memberRows.length > 0) {
+      await tx.orm.public.GameTeamMember.createAndCount(memberRows);
+    }
+  });
+
+  return loadTeamsByGameId(input.gameId);
+}
+
+export async function clearGameTeams(gameId: number | null): Promise<void> {
+  if (gameId === null) {
+    await db.orm.public.GameTeam.where((t) => t.gameId.isNull()).deleteAll();
+  } else {
+    await db.orm.public.GameTeam.where({ gameId }).deleteAll();
+  }
 }

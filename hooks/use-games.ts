@@ -3,14 +3,20 @@
 import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  clearGameTeamsAction,
   createGameAction,
   deleteGameAction,
   getGamesBundleAction,
+  saveGameTeamsAction,
   setGameItemPreparedAction,
   updateGameAction,
 } from "@/actions/games.actions";
 import { queryKeys } from "@/lib/query-keys";
-import type { GameInput, GamesBundle } from "@/types/games";
+import type {
+  GameInput,
+  GamesBundle,
+  SaveGameTeamsInput,
+} from "@/types/games";
 
 export function useGames() {
   const queryClient = useQueryClient();
@@ -149,11 +155,49 @@ export function useGames() {
         updateCache((prev) => ({
           ...prev,
           games: prev.games.filter((g) => g.id !== id),
+          teams: prev.teams.filter((t) => t.gameId !== id),
         }));
         markDependentStale();
         return true;
       }),
     [runMutation, updateCache, markDependentStale]
+  );
+
+  const saveTeams = useCallback(
+    async (input: SaveGameTeamsInput): Promise<boolean> =>
+      runMutation(async () => {
+        const res = await saveGameTeamsAction(input);
+        if (!res.ok) {
+          setError(res.error);
+          return false;
+        }
+        updateCache((prev) => ({
+          ...prev,
+          teams: [
+            ...prev.teams.filter((t) => t.gameId !== input.gameId),
+            ...res.data,
+          ],
+        }));
+        return true;
+      }),
+    [runMutation, updateCache]
+  );
+
+  const clearTeams = useCallback(
+    async (gameId: number | null): Promise<boolean> =>
+      runMutation(async () => {
+        const res = await clearGameTeamsAction(gameId);
+        if (!res.ok) {
+          setError(res.error);
+          return false;
+        }
+        updateCache((prev) => ({
+          ...prev,
+          teams: prev.teams.filter((t) => t.gameId !== gameId),
+        }));
+        return true;
+      }),
+    [runMutation, updateCache]
   );
 
   return {
@@ -168,5 +212,7 @@ export function useGames() {
     updateGame,
     toggleItemPrepared,
     deleteGame,
+    saveTeams,
+    clearTeams,
   };
 }
