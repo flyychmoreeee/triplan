@@ -4,7 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Modal, SearchableSelect } from "@/components/ui";
-import { detectLinkPlatform, getPlatformLabel } from "@/lib/games-utils";
+import {
+  detectLinkPlatform,
+  getPlatformLabel,
+  normalizeLinkUrl,
+} from "@/lib/games-utils";
 import type {
   GameEntry,
   GameInput,
@@ -90,20 +94,20 @@ export function GameFormModal({
   }, [open, editingGame, masterItems]);
 
   const handleAddLink = () => {
-    const trimmed = linkUrlInput.trim();
-    if (!trimmed) return;
-    const normalized = /^https?:\/\//i.test(trimmed)
-      ? trimmed
-      : `https://${trimmed}`;
+    const normalized = normalizeLinkUrl(linkUrlInput);
+    if (!normalized) return;
 
-    setLinks((prev) => [
-      ...prev,
-      {
-        key: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        url: normalized,
-        platform: detectLinkPlatform(normalized),
-      },
-    ]);
+    setLinks((prev) => {
+      if (prev.some((l) => l.url === normalized)) return prev;
+      return [
+        ...prev,
+        {
+          key: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          url: normalized,
+          platform: detectLinkPlatform(normalized),
+        },
+      ];
+    });
     setLinkUrlInput("");
   };
 
@@ -160,12 +164,21 @@ export function GameFormModal({
       return;
     }
 
+    const finalLinks = links.map((l) => ({ url: l.url, platform: l.platform }));
+    const pendingUrl = normalizeLinkUrl(linkUrlInput);
+    if (pendingUrl && !finalLinks.some((l) => l.url === pendingUrl)) {
+      finalLinks.push({
+        url: pendingUrl,
+        platform: detectLinkPlatform(pendingUrl),
+      });
+    }
+
     setSubmitting(true);
     const ok = await onSubmit({
       name: name.trim(),
       description: description.trim(),
       durationMinutes,
-      links: links.map((l) => ({ url: l.url, platform: l.platform })),
+      links: finalLinks,
       items: selectedItems.map((i) => ({
         itemId: i.itemId,
         quantity: i.quantity,
@@ -296,11 +309,15 @@ export function GameFormModal({
             <button
               type="button"
               onClick={handleAddLink}
+              aria-label="Tambah link referensi"
               className="inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" strokeWidth={2} />
             </button>
           </div>
+          <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
+            Tersimpan otomatis saat submit, atau tekan + untuk menambah lebih dari satu link.
+          </p>
 
           {links.length > 0 && (
             <ul className="space-y-1.5 pt-1">

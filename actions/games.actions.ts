@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { formatDbError } from "@/lib/db-error";
-import { detectLinkPlatform } from "@/lib/games-utils";
+import { detectLinkPlatform, normalizeLinkUrl } from "@/lib/games-utils";
 import * as gamesService from "@/services/games.service";
 import { fail, ok, type ActionResult } from "@/types/action-result";
 import type { GameEntry, GameInput, GamesBundle } from "@/types/games";
@@ -23,13 +23,14 @@ function normalizeAndValidateGameInput(
     return { error: "Durasi game harus lebih dari 0 menit." };
   }
 
-  const links = input.links
-    .map((l) => l.url.trim())
-    .filter(Boolean)
-    .map((rawUrl) => {
-      const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-      return { url, platform: detectLinkPlatform(url) };
-    });
+  const seenUrls = new Set<string>();
+  const links: GameInput["links"] = [];
+  for (const l of input.links) {
+    const url = normalizeLinkUrl(l.url);
+    if (!url || seenUrls.has(url)) continue;
+    seenUrls.add(url);
+    links.push({ url, platform: detectLinkPlatform(url) });
+  }
 
   // Deduplicate itemIds in case of duplicate rows
   const itemMap = new Map<number, { quantity: number; prepared: boolean }>();
