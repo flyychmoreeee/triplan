@@ -4,9 +4,17 @@ import type {
   GameLinkPlatform,
 } from "@/types/games";
 
+export function normalizeLinkUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
 export function detectLinkPlatform(url: string): GameLinkPlatform {
   const lower = url.toLowerCase();
-  if (lower.includes("tiktok.com")) return "tiktok";
+  if (lower.includes("tiktok.com") || lower.includes("tiktok.")) {
+    return "tiktok";
+  }
   if (lower.includes("instagram.com") || lower.includes("instagr.am")) {
     return "instagram";
   }

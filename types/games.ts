@@ -1,4 +1,4 @@
-import type { GamePropItem } from "./master-data";
+import type { GamePropItem, MemberItem } from "./master-data";
 
 export type GameLinkPlatform = "tiktok" | "instagram" | "youtube" | "other";
 
@@ -58,7 +58,34 @@ export interface AggregatedGameItem {
   }[];
 }
 
+export interface GameTeamMemberEntry {
+  memberId: number;
+  memberName: string;
+}
+
+export interface GameTeamEntry {
+  id: number;
+  gameId: number | null;
+  gameName: string | null;
+  name: string;
+  orderIndex: number;
+  members: GameTeamMemberEntry[];
+}
+
+export interface GameTeamDraft {
+  name: string;
+  orderIndex: number;
+  memberIds: number[];
+}
+
+export interface SaveGameTeamsInput {
+  gameId: number | null;
+  teams: GameTeamDraft[];
+}
+
 export interface GamesBundle {
   games: GameEntry[];
   masterItems: GamePropItem[];
+  members: MemberItem[];
+  teams: GameTeamEntry[];
 }

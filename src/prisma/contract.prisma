@@ -20,6 +20,7 @@ model Member {
   expenses       Expense[]
   consumables    Consumable[]
   rundownItems   RundownItem[]
+  gameTeamMembers GameTeamMember[]
   createdAt      DateTime           @default(now()) @onCreate(now())
   updatedAt      temporal.UpdatedAt
 
@@ -140,6 +141,7 @@ model Game {
   durationMinutes Int
   links           GameLink[]
   items           GameItem[]
+  teams           GameTeam[]
   rundownItems    RundownItem[]
   createdAt       DateTime           @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
@@ -169,6 +171,31 @@ model GameItem {
   @@id([gameId, itemId])
   @@index([itemId])
   @@map("game_items")
+}
+
+model GameTeam {
+  id         Int                @id @default(autoincrement())
+  gameId     Int?
+  game       Game?              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  name       String
+  orderIndex Int                @default(0)
+  members    GameTeamMember[]
+  createdAt  DateTime           @default(now()) @onCreate(now())
+  updatedAt  temporal.UpdatedAt
+
+  @@index([gameId])
+  @@map("game_teams")
+}
+
+model GameTeamMember {
+  teamId   Int
+  memberId Int
+  team     GameTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  member   Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, memberId])
+  @@index([memberId])
+  @@map("game_team_members")
 }
 
 model RundownItem {

@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'232215b41b2cc83d00eea6ae3a9d44bc1888ce16f8a151945dfaa4403fc9108d'>;
+  StorageHashBase<'193537a06c70d63d2854400319158e44bdf92d11bf7b5c0497036a20c23b8a9f'>;
 export type ExecutionHash =
-  ExecutionHashBase<'3923e5a7d259d7cae5c9755ff314f488c2af2e906ce7f9b51520044888ce9f34'>;
+  ExecutionHashBase<'1891445472e7dc9656e0c4195613fa8d8e6ba331044ed8bcba1601fcfe8063b2'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -382,7 +382,8 @@ export namespace Models {
     items: public_GameItem[];
     links: public_GameLink[];
     rundownItems: public_RundownItem[];
-    readonly [RelationKeys]?: 'items' | 'links' | 'rundownItems';
+    teams: public_GameTeam[];
+    readonly [RelationKeys]?: 'items' | 'links' | 'rundownItems' | 'teams';
   };
   export type public_GameItem = {
     gameId: FieldOutputTypes['public']['GameItem']['gameId'];
@@ -400,6 +401,24 @@ export namespace Models {
     url: FieldOutputTypes['public']['GameLink']['url'];
     game: public_Game;
     readonly [RelationKeys]?: 'game';
+  };
+  export type public_GameTeam = {
+    createdAt: FieldOutputTypes['public']['GameTeam']['createdAt'];
+    gameId: FieldOutputTypes['public']['GameTeam']['gameId'];
+    id: FieldOutputTypes['public']['GameTeam']['id'];
+    name: FieldOutputTypes['public']['GameTeam']['name'];
+    orderIndex: FieldOutputTypes['public']['GameTeam']['orderIndex'];
+    updatedAt: FieldOutputTypes['public']['GameTeam']['updatedAt'];
+    game: public_Game | null;
+    members: public_GameTeamMember[];
+    readonly [RelationKeys]?: 'game' | 'members';
+  };
+  export type public_GameTeamMember = {
+    memberId: FieldOutputTypes['public']['GameTeamMember']['memberId'];
+    teamId: FieldOutputTypes['public']['GameTeamMember']['teamId'];
+    member: public_Member;
+    team: public_GameTeam;
+    readonly [RelationKeys]?: 'member' | 'team';
   };
   export type public_Item = {
     createdAt: FieldOutputTypes['public']['Item']['createdAt'];
@@ -419,8 +438,9 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['Member']['updatedAt'];
     consumables: public_Consumable[];
     expenses: public_Expense[];
+    gameTeamMembers: public_GameTeamMember[];
     rundownItems: public_RundownItem[];
-    readonly [RelationKeys]?: 'consumables' | 'expenses' | 'rundownItems';
+    readonly [RelationKeys]?: 'consumables' | 'expenses' | 'gameTeamMembers' | 'rundownItems';
   };
   export type public_RundownItem = {
     activity: FieldOutputTypes['public']['RundownItem']['activity'];
@@ -470,6 +490,8 @@ export declare const models: {
     Game: Models.public_Game;
     GameItem: Models.public_GameItem;
     GameLink: Models.public_GameLink;
+    GameTeam: Models.public_GameTeam;
+    GameTeamMember: Models.public_GameTeamMember;
     Item: Models.public_Item;
     Member: Models.public_Member;
     RundownItem: Models.public_RundownItem;
@@ -1074,6 +1096,139 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly game_team_members: {
+              columns: {
+                readonly memberId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly teamId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['teamId', 'memberId'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'game_team_members_memberId_idx_76b3c263';
+                  readonly prefix: 'game_team_members_memberId_idx';
+                  readonly columns: readonly ['memberId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'game_team_members_teamId_idx_f2b72ab3';
+                  readonly prefix: 'game_team_members_teamId_idx';
+                  readonly columns: readonly ['teamId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'game_team_members';
+                    readonly columns: readonly ['memberId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'members';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'game_team_members';
+                    readonly columns: readonly ['teamId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'game_teams';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly game_teams: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly gameId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly orderIndex: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'game_teams_gameId_idx_6cdb47f8';
+                  readonly prefix: 'game_teams_gameId_idx';
+                  readonly columns: readonly ['gameId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'game_teams';
+                    readonly columns: readonly ['gameId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'games';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly games: {
               columns: {
                 readonly createdAt: {
@@ -1501,6 +1656,11 @@ type ContractBase = Omit<
     readonly funds: { readonly namespace: 'public' & NamespaceId; readonly model: 'Fund' };
     readonly game_items: { readonly namespace: 'public' & NamespaceId; readonly model: 'GameItem' };
     readonly game_links: { readonly namespace: 'public' & NamespaceId; readonly model: 'GameLink' };
+    readonly game_team_members: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'GameTeamMember';
+    };
+    readonly game_teams: { readonly namespace: 'public' & NamespaceId; readonly model: 'GameTeam' };
     readonly games: { readonly namespace: 'public' & NamespaceId; readonly model: 'Game' };
     readonly items: { readonly namespace: 'public' & NamespaceId; readonly model: 'Item' };
     readonly members: { readonly namespace: 'public' & NamespaceId; readonly model: 'Member' };
@@ -1990,6 +2150,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['gameId'];
                 };
               };
+              readonly teams: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'GameTeam';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['gameId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'games';
@@ -2092,6 +2263,122 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly platform: { readonly column: 'platform' };
                 readonly url: { readonly column: 'url' };
+              };
+            };
+          };
+          readonly GameTeam: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly gameId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly orderIndex: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly game: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Game' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['gameId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly members: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'GameTeamMember';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['teamId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'game_teams';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly gameId: { readonly column: 'gameId' };
+                readonly id: { readonly column: 'id' };
+                readonly name: { readonly column: 'name' };
+                readonly orderIndex: { readonly column: 'orderIndex' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly GameTeamMember: {
+            readonly fields: {
+              readonly memberId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly teamId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly member: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Member';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['memberId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly team: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'GameTeam';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['teamId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'game_team_members';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly memberId: { readonly column: 'memberId' };
+                readonly teamId: { readonly column: 'teamId' };
               };
             };
           };
@@ -2212,6 +2499,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['picId'];
+                };
+              };
+              readonly gameTeamMembers: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'GameTeamMember';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['memberId'];
                 };
               };
               readonly rundownItems: {
@@ -2642,6 +2940,35 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'funds';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'game_teams';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'game_teams';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };
