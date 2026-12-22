@@ -1,6 +1,7 @@
 import { db } from "@/src/prisma/db";
 import type { TripInfo } from "@/types/master-data";
 import type {
+  RundownBatchMode,
   RundownBundle,
   RundownEntry,
   RundownInput,
@@ -187,4 +188,60 @@ export async function updateRundownItem(
 
 export async function deleteRundownItem(id: number): Promise<void> {
   await db.orm.public.RundownItem.where({ id }).delete();
+}
+
+export async function applyRundownBatch(
+  mode: RundownBatchMode,
+  inputs: RundownInput[]
+): Promise<RundownEntry[]> {
+  await db.transaction(async (tx) => {
+    if (mode === "replace") {
+      await tx.orm.public.RundownItem.where((r) => r.id.isNotNull()).deleteAll();
+    }
+
+    if (inputs.length > 0) {
+      await tx.orm.public.RundownItem.createAndCount(
+        inputs.map((input) => ({
+          date: input.date,
+          startTime: input.startTime,
+          endTime: input.endTime ?? "",
+          activity: input.activity,
+          location: input.location ?? null,
+          picId: input.picId ?? null,
+          gameId: input.gameId ?? null,
+          note: input.note ?? null,
+        }))
+      );
+    }
+  });
+
+  const rows = await db.orm.public.RundownItem.select(
+    "id",
+    "date",
+    "startTime",
+    "endTime",
+    "activity",
+    "location",
+    "picId",
+    "gameId",
+    "note"
+  )
+    .include("pic", (m) => m.select("id", "name"))
+    .include("game", (g) => g.select("id", "name"))
+    .orderBy([(r) => r.date.asc(), (r) => r.startTime.asc(), (r) => r.id.asc()])
+    .all();
+
+  return rows.map((row) => ({
+    id: row.id,
+    date: row.date,
+    startTime: row.startTime,
+    endTime: row.endTime || null,
+    activity: row.activity,
+    location: row.location ?? null,
+    picId: row.picId ?? null,
+    picName: row.pic?.name ?? null,
+    gameId: row.gameId ?? null,
+    gameName: row.game?.name ?? null,
+    note: row.note ?? null,
+  }));
 }
